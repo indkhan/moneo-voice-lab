@@ -29,6 +29,7 @@ def hardware(call, args, replay=None, history=None):
     with Wasapi(
         args.input_device, args.output_device, process,
         monitor=replay is not None, synthetic_input=replay is not None and args.audit_amounts,
+        resampler=args.resampler,
     ) as device:
         log({
             "event": "devices_open", "input": device.input["name"], "output": device.output["name"],
@@ -92,6 +93,8 @@ def main():
     replay.add_argument("--audit-model", default="small.en", help="offline output recognizer name or local path")
     replay.add_argument("--interrupt-after-ms", type=int, default=500, help="grocery output before fixture interruption")
     for mode in (live, replay):
+        mode.add_argument("--resampler", choices=("fir", "linear"), default="linear",
+                          help="16/48 kHz conversion: stateful FIR or the original linear/box path")
         mode.add_argument("--phrasing", choices=PHRASINGS, default="context-first", help="order of figure and context")
         mode.add_argument("--input-device", type=int, help="WASAPI input index")
         mode.add_argument("--output-device", type=int, help="WASAPI output index")

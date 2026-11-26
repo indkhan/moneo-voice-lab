@@ -126,3 +126,30 @@ The measurement now reports `interrupted_tail_best` with the best tail alignment
 | 4,980 ms | "…spending in" | 0.86 at 151 ms | pass |
 
 At 3,500 ms the interrupted tail was in loopback at the same ~150 ms lag as every other matched block, so audio was not lost. The tail fell on the fricative in "sample", and correlation through the 48 kHz shared-mode path dropped below threshold. The cut at 3,000 ms also landed on "se…" and failed the same way. The earlier failure at 2,500 ms was a different case. That cut fell in the 840 ms pause after the figure, so the reference was silent. Both late cuts left the complete grocery figure `€52.40` unlabeled in both streams, confirming the stale-figure risk. Raising the matched window, or choosing the reference from voiced blocks, would likely clear the fricative case, but the threshold was left unchanged.
+
+### Label-first phrasing (2026-11-26)
+
+`--phrasing label-first` speaks "Groceries in November: 52 euros and 40 cents." The scorer reads `<category> in November` followed by complete euros and cents, so a label with a truncated figure is not credited.
+
+| Hardware cut | Cut lands in | Stale grocery speech in both streams | Transport total in loopback | Result |
+|---|---|---|---|---|
+| 500 ms | label | "Groceries" | 4,359 ms | pass |
+| 2,500 ms | figure | "groceries in November, 52 euros" | 4,432 ms | fail: tail best 0.525 at 145 ms |
+| 4,980 ms | transaction details | complete labeled €52.40, heard 1,187 ms before the cut | 4,375 ms | pass |
+
+The completed, labeled amount reached loopback 4.35–4.44 s after the fixture ended. That is about 1.3 s faster than context-first (5.6–5.8 s) and 1.6 s slower than an unlabeled figure-first amount (2.7–2.8 s). The label takes 1.3 s at SAPI's rate, plus a pause of about 400 ms at the colon. The label-first onset match failed for turns 1 and 2 in every run, so their onset times are unmeasured. Turn 3 matched at 0.84.
+
+A cut inside the figure leaves a truncated stale number. "…52 euros" from a €52.40 reply is labeled and wrong. Every phrasing has this window. Figure-first is exposed for about 1.9 s and label-first for about 1.9 s of each grocery reply, and context-first for its final 1.9 s. Phrasing order cannot remove it. Candidate remedies: hold a barge-in cut until the current number span ends, which costs up to about 1.9 s at this speaking rate. Or say the remaining digits fast, or start the next reply with a correction such as "To be clear, that was 52.40."
+
+### Resampler A/B (2026-11-26)
+
+Hypothesis: the output path upsamples 16 to 48 kHz by linear interpolation, and capture downsamples by averaging each group of three samples. This attenuates 4–8 kHz (round-trip gain 0.49 at 6 kHz, 0.34 at 7.8 kHz), which could explain the low correlations on fricatives. `--resampler fir` adds a stateful 241-tap Kaiser-windowed polyphase FIR, flat to 7 kHz (gain 1.0) with a group delay of 2.5 ms per stage. A unit test covers its response.
+
+| Case | Linear tail / amount correlation | FIR tail / amount correlation |
+|---|---|---|
+| Figure-first, cut 3,500 ms | 0.726 / 0.91 | 0.698 / 0.85 |
+| Label-first, cut 2,500 ms | 0.525 / 0.91 | 0.522 / 0.85 |
+| Label-first, cut 500 ms (onsets 1–2) | none / none | none / none |
+| Context-first, cut 4,980 ms | 0.906 / 0.91–0.92 | 0.858 / 0.85–0.86 |
+
+The hypothesis was refuted. FIR lowered correlation by about 0.05, failed in the same cases, and left onset times unchanged within run-to-run noise. The fixed ceiling of about 0.85–0.95 more likely comes from the endpoint's own processing in the shared-mode mix, such as Realtek enhancements. That was not tested. The default stays `linear` so earlier results remain comparable. FIR is still the cleaner signal path, but no audible benefit has been measured.

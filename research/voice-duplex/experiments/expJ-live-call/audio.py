@@ -69,8 +69,45 @@ def convert(pcm, channels, count):
     return samples.astype("<i2").tobytes()
 
 
+def lowpass(ratio, taps=241, cutoff=7_600, rate=48_000):
+    """Kaiser-windowed sinc at the high rate, unity DC gain."""
+    n = np.arange(taps) - (taps - 1) / 2
+    h = 2 * cutoff / rate * np.sinc(2 * cutoff / rate * n) * np.kaiser(taps, 8.0)
+    return h / h.sum()
+
+
+class Resampler:
+    """Stateful integer-ratio polyphase FIR. Group delay is (taps - 1) / 2 high-rate samples."""
+
+    def __init__(self, ratio, up):
+        self.ratio, self.up = ratio, up
+        self.h = lowpass(ratio)
+        self.history = np.zeros(len(self.h) - 1)
+        self.phase = 0
+
+    def __call__(self, samples):
+        x = np.asarray(samples, dtype=np.float64)
+        if self.up:
+            stuffed = np.zeros(len(x) * self.ratio)
+            stuffed[:: self.ratio] = x * self.ratio
+            x = stuffed
+        buffer = np.concatenate([self.history, x])
+        self.history = buffer[len(buffer) - len(self.history):]
+        y = np.convolve(buffer, self.h, "valid")
+        if not self.up:
+            y = y[self.phase :: self.ratio]
+            self.phase = (self.phase - len(x)) % self.ratio
+        return np.clip(np.round(y), -32768, 32767).astype("<i2").tobytes()
+
+
+def mono(pcm, channels):
+    samples = np.frombuffer(pcm, dtype="<i2")
+    return samples.reshape(-1, channels).mean(axis=1) if channels > 1 else samples
+
+
 class Wasapi:
-    def __init__(self, input_index, output_index, process, monitor=False, synthetic_input=False):
+    def __init__(self, input_index, output_index, process, monitor=False, synthetic_input=False, resampler="linear"):
+        self.resampler = resampler
         self.input_index = input_index
         self.output_index = output_index
         self.process = process
@@ -105,6 +142,9 @@ class Wasapi:
                 raise ValueError("Select a WASAPI microphone and speaker from the devices list")
             rate = int(self.output["defaultSampleRate"])
             self.frame_size = rate * FRAME_MS // 1_000
+            fir = self.resampler == "fir" and self.frame_size == 3 * FRAME
+            self.up = Resampler(3, up=True) if fir else None
+            self.down = Resampler(3, up=False) if fir else None
             self.stream = self.stack.enter_context(driver.open(
                 format=pa.paInt16, channels=1, rate=rate, frames_per_buffer=self.frame_size,
                 input=True, input_device_index=self.input["index"],
@@ -131,10 +171,12 @@ class Wasapi:
             def collect(pcm, frames, _times, flags):
                 at = perf_counter()
                 self.monitor_flags |= flags
-                self.monitor_frames.append((at, convert(pcm, channels, round(frames * FRAME / frame_size))))
+                self.monitor_frames.append((at, monitor_down(mono(pcm, channels)) if monitor_down else
+                                            convert(pcm, channels, round(frames * FRAME / frame_size))))
                 return None, self.pa.paContinue
 
             frame_size = rate * FRAME_MS // 1_000
+            monitor_down = Resampler(3, up=False) if self.resampler == "fir" and frame_size == 3 * FRAME else None
             self.stack.enter_context(driver.open(
                 format=self.pa.paInt16, channels=channels, rate=rate, frames_per_buffer=frame_size,
                 input=True, input_device_index=device["index"], stream_callback=collect,
@@ -148,10 +190,12 @@ class Wasapi:
             raise RuntimeError(f"Expected {self.frame_size} device frames, got {frames}")
         self.callbacks += 1
         self.callback_flags |= flags
-        mic = None if self.synthetic_input else convert(pcm, 1, FRAME)
+        mic = None if self.synthetic_input else (self.down(mono(pcm, 1)) if self.down else convert(pcm, 1, FRAME))
         if self.monitor and mic is not None:
             self.mic_frames.append((at, mic))
         output = self.process(mic, at)
+        if self.up:
+            return self.up(np.frombuffer(output, dtype="<i2")), self.pa.paContinue
         return convert(output, 1, frames), self.pa.paContinue
 
 

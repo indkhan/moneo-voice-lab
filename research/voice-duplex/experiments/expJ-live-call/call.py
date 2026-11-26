@@ -41,7 +41,7 @@ def euros(cents):
     return f"{whole} euros and {fraction} cents" if fraction else f"{whole} euros"
 
 
-PHRASINGS = ("context-first", "figure-first")
+PHRASINGS = ("context-first", "figure-first", "label-first")
 
 
 def finance_answer(transcript, phrasing="context-first"):
@@ -51,7 +51,9 @@ def finance_answer(transcript, phrasing="context-first"):
         month = month.title()
         amounts = [cents for period, name, cents in TRANSACTIONS if (period, name) == (month, category)]
         total = sum(amounts)
-        if phrasing == "figure-first":
+        if phrasing == "label-first":
+            speech = f"{category.title()} in {month}: {euros(total)}."
+        elif phrasing == "figure-first":
             speech = f"{euros(total)}. That is your sample {category} spending in {month}."
         else:
             speech = f"In {month}, your sample {category} spending was {euros(total)}."

@@ -144,6 +144,13 @@ class CaptureTests(unittest.TestCase):
         self.assertIsNone(read_total("In November, your sample transport spending was €18.2"))
         self.assertIsNone(read_total("The individual transaction amounts were 18 euros and 20 cents."))
 
+    def test_audit_reads_label_first_totals(self):
+        self.assertEqual(read_total("Groceries in November: 52 euros and 40 cents."), ("groceries", 5_240))
+        self.assertEqual(read_total("Transport in November, €18.20."), ("transport", 1_820))
+        self.assertIsNone(read_total("Groceries in November: 52 euros and"))
+        self.assertEqual(finance_answer(GROCERIES, "label-first")["speech"], "Groceries in November: 52 euros and 40 cents. "
+                         "The individual transaction amounts were 23 euros and 10 cents, 17 euros and 80 cents, 11 euros and 50 cents.")
+
     def test_audit_timestamps_the_last_active_block_independently_of_the_pause(self):
         chunks = [SILENCE, VOICE, VOICE, *([SILENCE] * GAP_FRAMES), VOICE, SILENCE]
         frames = [(block / 50, pcm) for block, pcm in enumerate(chunks)]
@@ -166,6 +173,24 @@ class CaptureTests(unittest.TestCase):
         answer = finance_answer(GROCERIES, "figure-first")
         self.assertTrue(answer["speech"].startswith("52 euros and 40 cents. That is your sample groceries"))
         self.assertEqual(answer["amount_cents"], 5_240)
+
+class ResamplerTests(unittest.TestCase):
+    def chain(self, frequency, blocks=50):
+        from audio import Resampler
+        up, down = Resampler(3, up=True), Resampler(3, up=False)
+        t = np.arange(FRAME * blocks) / 16_000
+        x = (8_000 * np.sin(2 * np.pi * frequency * t)).astype("<i2")
+        y = b"".join(down(np.frombuffer(up(x[i : i + FRAME]), dtype="<i2")) for i in range(0, len(x), FRAME))
+        y = np.frombuffer(y, dtype="<i2").astype(float)
+        return np.std(y[2_000:-2_000]) / np.std(x[2_000:-2_000].astype(float)), len(y) == len(x)
+
+    def test_fir_chain_is_flat_through_speech_band_and_keeps_block_lengths(self):
+        for frequency in (300, 3_000, 6_000, 7_000):
+            gain, same_length = self.chain(frequency)
+            self.assertTrue(same_length)
+            self.assertGreater(gain, 0.95, frequency)
+        self.assertLess(self.chain(7_950)[0], 0.8)
+
 
 if __name__ == "__main__":
     unittest.main()

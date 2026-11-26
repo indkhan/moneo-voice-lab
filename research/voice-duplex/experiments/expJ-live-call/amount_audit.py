@@ -13,6 +13,10 @@ TOTAL = re.compile(
     r"\bnovember[, ]+your sample (grocery|groceries|transport) spending was "
     r"(?:(\d+) euros? and (\d{1,2}) cents?\b|€\s*(\d+)[.,](\d{2})(?!\d))"
 )
+LABELLED = re.compile(
+    r"\b(grocery|groceries|transport),? in november\W+"
+    r"(?:(\d+) euros? and (\d{1,2}) cents?\b|€\s*(\d+)[.,](\d{2})(?!\d))"
+)
 FIGURE = re.compile(r"^\W*(?:(\d+) euros? and (\d{1,2}) cents?|€\s*(\d+)[.,](\d{2}))\W*$")
 CONTEXT = re.compile(r"\b(?:that is|that's) your sample (grocery|groceries|transport) spending in november\b")
 EXPECTED = {"groceries": (1, 5_240), "transport": (2, 1_820)}
@@ -35,7 +39,8 @@ class SpeechWindow:
 
 
 def read_total(transcript):
-    match = TOTAL.search(transcript.lower())
+    text = transcript.lower()
+    match = TOTAL.search(text) or LABELLED.search(text)
     if match is None:
         return None
     category, euros, cents, compact_euros, compact_cents = match.groups()
