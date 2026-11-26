@@ -454,3 +454,30 @@ Findings so far:
 5. Also found: "Where did my money go last month?" right after a restaurants comparison kept the restaurants filter (would have been a wrong spoken answer). Fixed: "where" and "which" start a new card.
 
 Running: Canary 1B v2, Qwen3-ASR 1.7B, Granite Speech 4.1 2B, Cohere Transcribe 2B, Canary-Qwen 2.5B, Voxtral Mini 4B Realtime (on the laptop GPU through Vulkan, accuracy only), then Rumble-2-Flash (Transformers), fair CPU times for the finalists, and the finalists on the two free-talk recordings.
+
+## 18. Early read replay and independent audit (2026-11-26)
+
+Ran `python research/voice-duplex/experiments/spike-end-to-end/replay_read_gate.py` against the checked-in synthetic trace. Six combinations of score and persistence are recorded in the [independent audit](gate-review.md). A single prediction caught 14/14 reads and triggered on 3/12 other turns. Two predictions at 0.4 caught 11/14 and triggered on 0/12 others. Their 980 ms median lead excludes misses and measures position in the input audio. The trace omits arguments and contains no measured correct spoken figure. Preserve the endpoint-only baseline for the next trial.
+
+## 19. Phonon streaming synthesis on Windows (2026-11-26)
+
+Tested whether Phonon's CPU runtime can supply audio chunks fast enough to merit a financial speech comparison. PyPI showed a Windows x64 wheel for ptts 0.7.1. A preliminary metadata lookup for gradium/phonon-31m returned an authentication error. The runtime supplied its actual default identifier, gradium/phonon-31m-en at 92741c5b07d085ff840e26fea8ce43110b87852f, and loaded it successfully.
+
+From the repository root run `uv run --python 3.11 --with ptts==0.7.1 research/voice-duplex/experiments/expC-speech-synthesis/bench_phonon.py`. On an i5-12450HX, model initialization including first-use setup took 12.195 s. Six sequential renders of the same fixed English grocery total each yielded 86,400 samples at 24 kHz.
+
+| Render | First PCM (ms) | Generation time / audio duration |
+|---|---:|---:|
+| First | 2448.3 | 0.682 |
+| Warm 1 | 62.3 | 0.192 |
+| Warm 2 | 32.3 | 0.227 |
+| Warm 3 | 93.4 | 0.260 |
+| Warm 4 | 786.2 | 0.710 |
+| Warm 5 | 58.8 | 0.272 |
+
+Warm median was 62.3 ms. The 786.2 ms warm outlier remains unexplained. Host load was uncontrolled. This single-phrase probe did not verify playback, pronunciation of amounts, listener preference or interruption latency. A paired Woof trial would need the same workload, prewarm procedure and hardware conditions. [Phonon runtime](https://github.com/gradium-ai/xn-ptts)
+
+## 20. Prior art affecting the experiment design (2026-11-26)
+
+Voice-Light already shares an ASR encoder with a causal turn adapter, prepares speculative replies and tracks rendered audio. Its locked evaluation reported only 12.53% end-of-turn recall for an earlier learned checkpoint. Reusing an encoder and head alone is insufficient as a novelty claim. Compare against a timing baseline and report missed endpoints alongside premature cutoffs. LiveKit's multimodal detector also conditions on the assistant's last message, a relevant comparison for short acknowledgments over playback. [Voice-Light paper](https://arxiv.org/abs/2609.20995) · [LiveKit turn detector](https://docs.livekit.io/agents/logic/turns/turn-detector/)
+
+The current research question is whether corrections can preserve *verified partial financial computations* across concurrent tasks while preventing superseded amounts from reaching playback. Experiments in progress cover synthetic event replay, executed SQLite queries and local audio loopback. Score each at its own observable boundary.
