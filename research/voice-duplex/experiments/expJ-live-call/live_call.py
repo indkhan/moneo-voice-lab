@@ -7,7 +7,7 @@ from time import perf_counter, sleep
 
 from amount_audit import audit_amounts
 from audio import Wasapi, list_devices, recognizer, speak
-from call import Call, FRAME_MS
+from call import Call, FRAME_MS, PHRASINGS
 from replay import Replay, measure, pace
 
 
@@ -74,6 +74,7 @@ def run_replay(call, args):
         })
     if decode is not None:
         audit = audit_amounts(replay, endpoints, cut, decode, device, digital)
+        audit["phrasing"] = args.phrasing
         log(audit)
         if audit["failures"]:
             raise RuntimeError("The amount audit could not verify the output. See the amount_audit event.")
@@ -91,6 +92,7 @@ def main():
     replay.add_argument("--audit-model", default="small.en", help="offline output recognizer name or local path")
     replay.add_argument("--interrupt-after-ms", type=int, default=500, help="grocery output before fixture interruption")
     for mode in (live, replay):
+        mode.add_argument("--phrasing", choices=PHRASINGS, default="context-first", help="order of figure and context")
         mode.add_argument("--input-device", type=int, help="WASAPI input index")
         mode.add_argument("--output-device", type=int, help="WASAPI output index")
         mode.add_argument("--model", default="tiny.en", help="faster-whisper model name or local path")
@@ -111,7 +113,7 @@ def main():
 
     call = None
     try:
-        call = Call(recognizer(args.model, args.download_model), speak, args.threshold)
+        call = Call(recognizer(args.model, args.download_model), speak, args.threshold, args.phrasing)
         if args.mode == "live":
             hardware(call, args)
         else:

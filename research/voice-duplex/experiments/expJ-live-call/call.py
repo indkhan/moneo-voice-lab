@@ -41,14 +41,20 @@ def euros(cents):
     return f"{whole} euros and {fraction} cents" if fraction else f"{whole} euros"
 
 
-def finance_answer(transcript):
+PHRASINGS = ("context-first", "figure-first")
+
+
+def finance_answer(transcript, phrasing="context-first"):
     request = " ".join(transcript.lower().replace("’", "'").split()).rstrip(".?!")
     if match := SPENDING.fullmatch(request):
         category, month = match.groups()
         month = month.title()
         amounts = [cents for period, name, cents in TRANSACTIONS if (period, name) == (month, category)]
         total = sum(amounts)
-        speech = f"In {month}, your sample {category} spending was {euros(total)}."
+        if phrasing == "figure-first":
+            speech = f"{euros(total)}. That is your sample {category} spending in {month}."
+        else:
+            speech = f"In {month}, your sample {category} spending was {euros(total)}."
         if len(amounts) > 1:
             speech += " The individual transaction amounts were " + ", ".join(map(euros, amounts)) + "."
         return {
@@ -87,7 +93,8 @@ class Reply:
 class Call:
     """Own audio state on the frame thread. One worker owns recognition and synthesis."""
 
-    def __init__(self, recognize, synthesize, threshold=0.009):
+    def __init__(self, recognize, synthesize, threshold=0.009, phrasing="context-first"):
+        self.phrasing = phrasing
         self.recognize = recognize
         self.synthesize = synthesize
         self.threshold = threshold
@@ -127,7 +134,7 @@ class Call:
         stt_ms = round((perf_counter() - start) * 1_000, 1)
         if cancelled.is_set() or not transcript:
             return None
-        answer = finance_answer(transcript)
+        answer = finance_answer(transcript, self.phrasing)
         start = perf_counter()
         output = self.synthesize(answer["speech"])
         return Reply(transcript, answer, output, stt_ms, round((perf_counter() - start) * 1_000, 1))

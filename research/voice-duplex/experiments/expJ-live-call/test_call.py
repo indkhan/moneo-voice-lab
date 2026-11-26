@@ -153,5 +153,19 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual((second.at, second.total), (frames[-2][0], ("transport", 1_820)))
 
 
+    def test_audit_credits_a_leading_figure_only_after_its_context(self):
+        chunks = [VOICE, *([SILENCE] * (GAP_FRAMES + 1)), VOICE, *([SILENCE] * (GAP_FRAMES + 1)), VOICE]
+        frames = [(block / 50, pcm) for block, pcm in enumerate(chunks)]
+        texts = ("52 euros and 40 cents.", "That is your sample groceries spending in November.", "52 euros.")
+        figure, context, cut = speech_windows(frames, lambda _, text=iter(texts): next(text))
+        self.assertEqual(figure.total, ("groceries", 5_240))
+        self.assertEqual((figure.at, figure.confirmed_at), (0.0, context.at))
+        self.assertIsNone(cut.total)
+
+    def test_figure_first_phrasing_leads_with_the_amount(self):
+        answer = finance_answer(GROCERIES, "figure-first")
+        self.assertTrue(answer["speech"].startswith("52 euros and 40 cents. That is your sample groceries"))
+        self.assertEqual(answer["amount_cents"], 5_240)
+
 if __name__ == "__main__":
     unittest.main()

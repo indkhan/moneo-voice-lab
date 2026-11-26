@@ -13,6 +13,8 @@ TOTAL = re.compile(
     r"\bnovember[, ]+your sample (grocery|groceries|transport) spending was "
     r"(?:(\d+) euros? and (\d{1,2}) cents?\b|€\s*(\d+)[.,](\d{2})(?!\d))"
 )
+FIGURE = re.compile(r"^\W*(?:(\d+) euros? and (\d{1,2}) cents?|€\s*(\d+)[.,](\d{2}))\W*$")
+CONTEXT = re.compile(r"\b(?:that is|that's) your sample (grocery|groceries|transport) spending in november\b")
 EXPECTED = {"groceries": (1, 5_240), "transport": (2, 1_820)}
 GAP_FRAMES = 33
 PAD_FRAMES = 6
@@ -25,6 +27,7 @@ class SpeechWindow:
     last_frame: int
     transcript: str
     total: tuple | None
+    confirmed_at: float | None = None
 
     @property
     def at(self):
@@ -39,6 +42,26 @@ def read_total(transcript):
     if category == "grocery":
         category = "groceries"
     return category, 100 * int(euros or compact_euros) + int(cents or compact_cents)
+
+
+def read_figure(transcript):
+    match = FIGURE.match(transcript.lower())
+    if match is None:
+        return None
+    euros, cents, compact_euros, compact_cents = match.groups()
+    return 100 * int(euros or compact_euros) + int(cents or compact_cents)
+
+
+def pair_figures(windows):
+    """Credit a bare leading figure only when the next window confirms category and month."""
+    for figure, context in zip(windows, windows[1:]):
+        cents = read_figure(figure.transcript)
+        match = CONTEXT.search(context.transcript.lower())
+        if figure.total is None and cents is not None and match and figure.frames is context.frames:
+            category = "groceries" if match[1] == "grocery" else match[1]
+            figure.total = (category, cents)
+            figure.confirmed_at = context.at
+    return windows
 
 
 def speech_windows(frames, decode):
@@ -57,10 +80,11 @@ def speech_windows(frames, decode):
         first, last = int(group[0]), int(group[-1])
         start = max(0, first - PAD_FRAMES) * FRAME
         end = (last + PAD_FRAMES + 1) * FRAME
-        transcript = decode(samples[start:end].tobytes())
+        lead = np.zeros(max(0, PAD_FRAMES * FRAME - (first * FRAME - start)), dtype="<i2")
+        transcript = decode(np.concatenate([lead, samples[start:end]]).tobytes())
         callback = int(np.searchsorted(boundaries, (last + 1) * FRAME - 1, side="right"))
         windows.append(SpeechWindow(frames, callback, transcript, read_total(transcript)))
-    return windows
+    return pair_figures(windows)
 
 
 def audit_amounts(replay, endpoints, cut, decode, device, digital):
@@ -97,6 +121,7 @@ def audit_amounts(replay, endpoints, cut, decode, device, digital):
             "from_interruption_onset_ms": ms(hit.at - cut["onset_at"]) if category == "groceries" else None,
             "from_confirmed_cut_ms": ms(hit.at - cut["at"]) if category == "groceries" else None,
             "transcript": hit.transcript,
+            "context_confirmed_ms": None if hit.confirmed_at is None else ms(hit.confirmed_at - replay.input_ends[turn]),
         }
 
     if device is not None:

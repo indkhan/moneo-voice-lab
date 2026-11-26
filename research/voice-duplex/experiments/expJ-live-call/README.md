@@ -85,3 +85,33 @@ All four runs passed with no failures, zero callback or loopback flags, and matc
 With the 500 ms cut, no grocery total was spoken, as intended. With the 4,980 ms cut, the grocery total ended 20 ms before interruption onset in software and reached loopback 94 ms after the confirmed cut, so the caller heard the full amount before the old reply stopped. Loopback trailed rendered PCM by 148–154 ms, consistent with the 146 ms tail measured earlier. The input endpoint detector's last voiced block preceded the fixture end by 22–42 ms.
 
 The main result: the first reply audio arrives about 0.8 s after the caller stops, but the completed amount arrives 5.5–6.0 s after. The preamble "In November, your sample … spending was" at SAPI's speaking rate costs about 4.7 s. Time to the answer is dominated by phrasing and TTS rate, not recognition or tool latency. Putting the figure first, or shortening the preamble, is the cheapest latency win available.
+
+### Figure-first phrasing (2026-11-26)
+
+`--phrasing figure-first` speaks the total before its label, for example "52 euros and 40 cents. That is your sample groceries spending in November." The scorer credits a bare figure only when it fills its own speech window and the next window names the matching category and month. It times the figure at its own last active block and reports when the label finished as `context_confirmed_ms`. An unlabeled figure is not credited.
+
+```powershell
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts --phrasing figure-first
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts --phrasing figure-first --interrupt-after-ms 2500
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts --phrasing figure-first --hardware --input-device 12 --output-device 11
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts --phrasing figure-first --hardware --input-device 12 --output-device 11 --interrupt-after-ms 2500
+```
+
+| Run | Total | Software figure | WASAPI figure | Label finished (software / WASAPI) | Tail correlation | Result |
+|---|---|---|---|---|---|---|
+| Software, cut at 500 ms | Transport €18.20 | 2,640 ms | — | 6,140 ms | — | pass |
+| Software, cut at 2,500 ms | Transport €18.20 | 2,580 ms | — | 6,080 ms | — | pass |
+| Hardware, cut at 500 ms | Transport €18.20 | 2,661 ms | 2,818 ms | 6,160 / 6,319 ms | 0.91 | pass |
+| Hardware, cut at 2,500 ms | Transport €18.20 | 2,659 ms | 2,830 ms | 6,160 / 6,330 ms | 0.91 | fail (see below) |
+
+Callback and loopback flags were zero in all four runs. Reply audio still began 0.7–0.9 s after the fixture ended, or 0.85–1.09 s in loopback. The full figure arrived about 2.9 s sooner than in context-first phrasing: 2.6 s against 5.5 s. The label still finished around 6.1 s, so the caller receives a number about 3.5 s before learning what it refers to.
+
+Stale amount after interruption:
+
+- With the 500 ms cut, both streams decoded a fragment, `52`. The scorer correctly rejected it as a total. A caller could still hear a partial stale number with no unit.
+- With the 2,500 ms cut, both streams decoded the complete stale grocery figure `€52.40`. The cut fell before its label, so the scorer did not credit it. The caller would hear a complete, correct, but unlabeled figure from the abandoned reply before the transport answer. Context-first phrasing never produced this case. When it cut before the label, the caller heard no figure. When it cut after the figure, the label had already played.
+- The hardware run at 2,500 ms failed on `WASAPI: could not match the interrupted reply tail`. The cut probably landed in the sentence pause after the figure, so the last 180 ms of rendered PCM was near-silent and had no waveform to correlate. Loopback timing at that cut is therefore unverified, although both decodes agree on the transcript. A cut inside the label would be a better test, but it was not run.
+
+Uncertainty: each configuration ran once. Timing has one-block (20 ms) granularity, plus the loopback offset of about 150–170 ms. The 660 ms gap rule depends on SAPI's sentence pause. A faster voice or different punctuation could merge the figure and label into one window. In that case the pairing would fail, and the scorer would fall back to the context-first pattern. The `small.en` recognizer read numbers inconsistently, as `€18.20` against `52 euros and 40 cents`. The scorer accepts both forms, but an unusual format would be a false miss, never a false credit.
+
+Takeaway: figure-first roughly halves time to the completed amount. It also makes an interrupted reply more likely to leave a complete but unlabeled stale figure in the caller's ear. For a finance assistant, a short label before the figure, such as "Groceries: 52 euros and 40 cents", is likely the better trade, but it was not measured here.
