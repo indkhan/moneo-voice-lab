@@ -5,8 +5,9 @@ import json
 import sys
 from time import perf_counter, sleep
 
+from amount_audit import audit_amounts
 from audio import Wasapi, list_devices, recognizer, speak
-from call import Call
+from call import Call, FRAME_MS
 from replay import Replay, measure, pace
 
 
@@ -25,7 +26,10 @@ def hardware(call, args, replay=None, history=None):
     def process(mic, at):
         return call.step(mic, at)[0] if replay is None else replay.step(mic, at)
 
-    with Wasapi(args.input_device, args.output_device, process, monitor=replay is not None) as device:
+    with Wasapi(
+        args.input_device, args.output_device, process,
+        monitor=replay is not None, synthetic_input=replay is not None and args.audit_amounts,
+    ) as device:
         log({
             "event": "devices_open", "input": device.input["name"], "output": device.output["name"],
             "sample_rate": int(device.output["defaultSampleRate"]),
@@ -44,7 +48,10 @@ def hardware(call, args, replay=None, history=None):
 
 
 def run_replay(call, args):
-    replay, history = Replay(call), []
+    replay, history = Replay(call, args.interrupt_after_ms), []
+    decode = recognizer(args.audit_model, args.download_model) if args.audit_amounts else None
+    device = None
+    digital = None
     if args.hardware:
         device = hardware(call, args, replay, history)
     else:
@@ -55,13 +62,21 @@ def run_replay(call, args):
     summary, endpoints, cut = replay.verify(history)
     log(summary)
     if args.hardware:
+        digital = measure(replay, endpoints, cut, device.monitor_frames, min_score=0.8)
         log({
             "event": "hardware_measurement",
             "loopback_flags": device.monitor_flags,
             "loopback_error": device.monitor_error,
-            "digital_output": measure(replay, endpoints, cut, device.monitor_frames, min_score=0.8),
-            "speaker_to_microphone": measure(replay, endpoints, cut, device.mic_frames, min_score=0.5),
+            "digital_output": digital,
+            "speaker_to_microphone": None if args.audit_amounts else measure(
+                replay, endpoints, cut, device.mic_frames, min_score=0.5
+            ),
         })
+    if decode is not None:
+        audit = audit_amounts(replay, endpoints, cut, decode, device, digital)
+        log(audit)
+        if audit["failures"]:
+            raise RuntimeError("The amount audit could not verify the output. See the amount_audit event.")
 
 
 def main():
@@ -72,6 +87,9 @@ def main():
     replay = modes.add_parser("replay", help="exercise all speech components with synthetic speech")
     live.add_argument("--seconds", type=float, help="stop after this many seconds (default: Ctrl+C)")
     replay.add_argument("--hardware", action="store_true", help="play through WASAPI and measure playback")
+    replay.add_argument("--audit-amounts", action="store_true", help="decode finance totals offline after replay")
+    replay.add_argument("--audit-model", default="small.en", help="offline output recognizer name or local path")
+    replay.add_argument("--interrupt-after-ms", type=int, default=500, help="grocery output before fixture interruption")
     for mode in (live, replay):
         mode.add_argument("--input-device", type=int, help="WASAPI input index")
         mode.add_argument("--output-device", type=int, help="WASAPI output index")
@@ -88,6 +106,8 @@ def main():
         parser.error("--seconds must be positive")
     if args.mode == "replay" and not args.hardware and (args.input_device is not None or args.output_device is not None):
         parser.error("device indices require replay --hardware")
+    if args.mode == "replay" and (args.interrupt_after_ms <= 0 or args.interrupt_after_ms % FRAME_MS):
+        parser.error(f"--interrupt-after-ms must be a positive multiple of {FRAME_MS}")
 
     call = None
     try:

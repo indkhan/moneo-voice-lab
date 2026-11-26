@@ -70,11 +70,12 @@ def convert(pcm, channels, count):
 
 
 class Wasapi:
-    def __init__(self, input_index, output_index, process, monitor=False):
+    def __init__(self, input_index, output_index, process, monitor=False, synthetic_input=False):
         self.input_index = input_index
         self.output_index = output_index
         self.process = process
         self.monitor = monitor
+        self.synthetic_input = synthetic_input
         self.stack = ExitStack()
         self.callbacks = 0
         self.callback_flags = 0
@@ -147,8 +148,8 @@ class Wasapi:
             raise RuntimeError(f"Expected {self.frame_size} device frames, got {frames}")
         self.callbacks += 1
         self.callback_flags |= flags
-        mic = convert(pcm, 1, FRAME)
-        if self.monitor:
+        mic = None if self.synthetic_input else convert(pcm, 1, FRAME)
+        if self.monitor and mic is not None:
             self.mic_frames.append((at, mic))
         output = self.process(mic, at)
         return convert(output, 1, frames), self.pa.paContinue

@@ -25,24 +25,35 @@ def clip(text):
 
 
 class Replay:
-    def __init__(self, call):
+    def __init__(self, call, interrupt_after_ms=500):
         self.call = call
-        self.clips = deque(clip(text) for text in PROMPTS)
-        self.input = deque([SILENCE] * 10 + self.clips.popleft())
+        self.interrupt_after_ms = interrupt_after_ms
+        self.clips = deque(enumerate((clip(text) for text in PROMPTS), start=1))
+        self.input = deque()
+        self.input_ends = {}
         self.rendered = defaultdict(list)
         self.last_turn = None
         self.done_at = None
         self.finished = False
+        self.queue_clip(lead_frames=10)
+
+    def queue_clip(self, lead_frames=0):
+        turn, frames = self.clips.popleft()
+        self.input.extend((SILENCE, None) for _ in range(lead_frames))
+        self.input.extend((pcm, None) for pcm in frames[:-1])
+        self.input.append((frames[-1], turn))
 
     def step(self, _mic, at):
-        pcm = self.input.popleft() if self.input else SILENCE
+        pcm, ended = self.input.popleft() if self.input else (SILENCE, None)
+        if ended is not None:
+            self.input_ends[ended] = at
         output, turn = self.call.step(pcm, at)
         if turn is not None:
             self.rendered[turn].append((at, output))
-            if turn == 1 and len(self.rendered[1]) == 25:
-                self.input.extend(self.clips.popleft())
+            if turn == 1 and len(self.rendered[1]) * FRAME_MS == self.interrupt_after_ms:
+                self.queue_clip()
         elif self.last_turn == 2:
-            self.input.extend([SILENCE] * 20 + self.clips.popleft())
+            self.queue_clip(lead_frames=20)
         elif self.last_turn == 3:
             self.done_at = at + 0.4
         self.last_turn = turn
@@ -60,7 +71,7 @@ class Replay:
         if facts != expected:
             raise RuntimeError(f"Wrong replay replies: {facts}")
         cuts = [event for event in events if event["event"] == "barge_in"]
-        if len(cuts) != 1 or cuts[0]["turn"] != 1 or cuts[0]["played_ms"] < 500:
+        if len(cuts) != 1 or cuts[0]["turn"] != 1 or cuts[0]["played_ms"] < self.interrupt_after_ms:
             raise RuntimeError(f"Missing interruption of the first reply: {cuts}")
         cut = cuts[0]
         if any(at >= cut["at"] for at, _ in self.rendered[1]):

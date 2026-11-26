@@ -51,3 +51,37 @@ The replay measures elapsed time from the callback carrying the last voiced user
 | Transfer | Refusal completed | 720 ms | 658 ms | 806 ms |
 
 In these runs the first voiced interruption block reached the software cut in 40 ms in software replay and 42 ms on the hardware callback. Both rendered 560 ms of the grocery reply before the cut and emitted no further grocery frames. WASAPI captured the last matched block of the interrupted reply 146 ms after the hardware callback cut. The hardware run completed 1,239 duplex callbacks with zero PortAudio flags. Digital onset correlations ranged from 0.843 to 0.952. The microphone did not reach the 0.5 correlation threshold on any turn, so acoustic onset and stop times could not be established.
+
+## Time to the completed amount
+
+Run from this directory with the setup above. Use a quiet WASAPI output endpoint because loopback receives the shared speaker mix. The audit opens the same duplex device pair as the hardware replay and discards physical microphone input. The caller and ledger are synthetic. The audit analyzes PCM in memory and writes JSON timing and transcripts to the terminal. It saves no recordings.
+
+```powershell
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts --interrupt-after-ms 4980
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts --hardware --input-device 12 --output-device 11
+.\.venv\Scripts\python.exe live_call.py replay --audit-amounts --hardware --input-device 12 --output-device 11 --interrupt-after-ms 4980
+```
+
+The default interruption starts after 500 ms of grocery PCM has been handed to the output stream. At 4,980 ms it starts near the end of the grocery cents, just before the later transaction details. Add `--download-model` on the first run if either model is missing. The runs used the cached Systran `tiny.en` revision `0d3d19a32d3338f10357c0889762bd8d64bbdeba` for input and `small.en` revision `d1d751a5f8271d482d14ca55d9e2deeebbae577f` for output, on CPU with int8. To select local snapshots explicitly, pass `--model` and `--audit-model` with their directory paths. The hardware pair was the 48 kHz Realtek microphone array and Realtek speakers on Windows 11 with Python 3.11.9.
+
+The `amount_audit` event measures from the callback that receives the final 20 ms block of each David fixture, including any padding in that block. This endpoint comes from the fixture schedule. The event also reports the detector's last voiced block for comparison with the onset metric above. After replay, offline `small.en` decodes the actual rendered software PCM and the WASAPI capture independently, without a prompt or reply metadata. In each stream, a 660 ms quiet gap separates speech at a normalized RMS threshold of 0.001. The scorer requires the November spending context, category, and euro and cent values, and checks them against the expected totals in integer cents. It uses the last active block before the gap as the end of the amount sentence. The separate transaction details do not count as totals.
+
+In hardware runs, a detected amount also needs a match for the final 180 ms of the rendered speech at correlation 0.8 or greater, with end callbacks within 40 ms. A match at the interrupted reply's tail verifies that the capture covered the cut. The event records any capture flags, decode or matching failures and retains the transcripts for inspection. In the first attempt, the recognizer formatted the transport total as `€18.20` in both streams and the scorer accepted only the expanded form. The scorer now accepts both exact cents representations and still requires the category and month.
+
+### Results (2026-11-26)
+
+All four runs passed with no failures, zero callback or loopback flags, and matching software and WASAPI transcripts. Times run from the fixture's final input block to the last active block of the amount sentence.
+
+| Run | Total | Software | WASAPI loopback | Tail correlation |
+|---|---|---|---|---|
+| Software, cut at 500 ms | Transport €18.20 | 5,560 ms | — | — |
+| Software, cut at 4,980 ms | Groceries €52.40 | 6,452 ms | — | — |
+| Software, cut at 4,980 ms | Transport €18.20 | 5,900 ms | — | — |
+| Hardware, cut at 500 ms | Transport €18.20 | 5,539 ms | 5,687 ms | 0.919 |
+| Hardware, cut at 4,980 ms | Groceries €52.40 | 5,860 ms | 6,014 ms | 0.911 |
+| Hardware, cut at 4,980 ms | Transport €18.20 | 5,620 ms | 5,775 ms | 0.919 |
+
+With the 500 ms cut, no grocery total was spoken, as intended. With the 4,980 ms cut, the grocery total ended 20 ms before interruption onset in software and reached loopback 94 ms after the confirmed cut, so the caller heard the full amount before the old reply stopped. Loopback trailed rendered PCM by 148–154 ms, consistent with the 146 ms tail measured earlier. The input endpoint detector's last voiced block preceded the fixture end by 22–42 ms.
+
+The main result: the first reply audio arrives about 0.8 s after the caller stops, but the completed amount arrives 5.5–6.0 s after. The preamble "In November, your sample … spending was" at SAPI's speaking rate costs about 4.7 s. Time to the answer is dominated by phrasing and TTS rate, not recognition or tool latency. Putting the figure first, or shortening the preamble, is the cheapest latency win available.

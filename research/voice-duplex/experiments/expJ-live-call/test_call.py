@@ -3,6 +3,7 @@ from threading import Event
 
 import numpy as np
 
+from amount_audit import GAP_FRAMES, read_total, speech_windows
 from call import Call, END_FRAMES, FRAME, MAX_FRAMES, SILENCE, START_FRAMES, finance_answer
 from replay import match_capture
 
@@ -125,6 +126,31 @@ class CaptureTests(unittest.TestCase):
         self.assertAlmostEqual(end, 1.24)
         self.assertEqual(score, 1.0)
         self.assertIsNone(match_capture(reference, [(at, SILENCE) for at, _ in frames], 1.06, 0.8))
+
+    def test_audit_accepts_complete_totals_and_preserves_wrong_values_for_scoring(self):
+        self.assertEqual(
+            read_total("In November, your sample grocery spending was 52 euros and 40 cents."),
+            ("groceries", 5_240),
+        )
+        self.assertEqual(
+            read_total("In November, your sample transport spending was €18.20."),
+            ("transport", 1_820),
+        )
+        self.assertEqual(
+            read_total("In November, your sample transport spending was €18.02."),
+            ("transport", 1_802),
+        )
+        self.assertIsNone(read_total("In November, your sample transport spending was 18 euros and 20"))
+        self.assertIsNone(read_total("In November, your sample transport spending was €18.2"))
+        self.assertIsNone(read_total("The individual transaction amounts were 18 euros and 20 cents."))
+
+    def test_audit_timestamps_the_last_active_block_independently_of_the_pause(self):
+        chunks = [SILENCE, VOICE, VOICE, *([SILENCE] * GAP_FRAMES), VOICE, SILENCE]
+        frames = [(block / 50, pcm) for block, pcm in enumerate(chunks)]
+        text = iter(("In November.", "In November, your sample transport spending was €18.20."))
+        first, second = speech_windows(frames, lambda _: next(text))
+        self.assertEqual((first.at, first.total), (0.04, None))
+        self.assertEqual((second.at, second.total), (frames[-2][0], ("transport", 1_820)))
 
 
 if __name__ == "__main__":
