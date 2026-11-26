@@ -115,3 +115,14 @@ Stale amount after interruption:
 Uncertainty: each configuration ran once. Timing has one-block (20 ms) granularity, plus the loopback offset of about 150–170 ms. The 660 ms gap rule depends on SAPI's sentence pause. A faster voice or different punctuation could merge the figure and label into one window. In that case the pairing would fail, and the scorer would fall back to the context-first pattern. The `small.en` recognizer read numbers inconsistently, as `€18.20` against `52 euros and 40 cents`. The scorer accepts both forms, but an unusual format would be a false miss, never a false credit.
 
 Takeaway: figure-first roughly halves time to the completed amount. It also makes an interrupted reply more likely to leave a complete but unlabeled stale figure in the caller's ear. For a finance assistant, a short label before the figure, such as "Groceries: 52 euros and 40 cents", is likely the better trade, but it was not measured here.
+
+### Cuts inside the label (2026-11-26)
+
+The measurement now reports `interrupted_tail_best` with the best tail alignment at any score. The pass threshold stays 0.8.
+
+| Hardware cut | Cut lands in | Tail best (correlation, lag) | Result |
+|---|---|---|---|
+| 3,500 ms | "That is your s…" | 0.726 at 153 ms | fail, reproduced twice |
+| 4,980 ms | "…spending in" | 0.86 at 151 ms | pass |
+
+At 3,500 ms the interrupted tail was in loopback at the same ~150 ms lag as every other matched block, so audio was not lost. The tail fell on the fricative in "sample", and correlation through the 48 kHz shared-mode path dropped below threshold. The cut at 3,000 ms also landed on "se…" and failed the same way. The earlier failure at 2,500 ms was a different case. That cut fell in the 840 ms pause after the figure, so the reference was silent. Both late cuts left the complete grocery figure `€52.40` unlabeled in both streams, confirming the stale-figure risk. Raising the matched window, or choosing the reference from voiced blocks, would likely clear the fricative case, but the threshold was left unchanged.

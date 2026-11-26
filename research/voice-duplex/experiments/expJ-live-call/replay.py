@@ -141,9 +141,14 @@ def measure(replay, endpoints, cut, frames, min_score):
         }
     tail = replay.rendered[1][-9:]
     match = match_capture(b"".join(pcm for _, pcm in tail), frames, tail[0][0], min_score)
+    # Diagnostic only: the best alignment regardless of threshold, so a failed match carries evidence.
+    best = match_capture(b"".join(pcm for _, pcm in tail), frames, tail[0][0], 0.0)
     return {
         "answer_onsets": results,
         "cut_to_interrupted_tail_capture_ms": (
             None if match is None else ms(match[1] - cut["at"])
         ),
+        "interrupted_tail_best": None if best is None else {
+            "correlation": best[2], "render_to_capture_ms": ms(best[0] - tail[0][0]),
+        },
     }
