@@ -1,0 +1,4 @@
+faster-whisper==1.2.1
+numpy==2.4.6
+PyAudioWPatch==0.2.12.9
+pywin32==312

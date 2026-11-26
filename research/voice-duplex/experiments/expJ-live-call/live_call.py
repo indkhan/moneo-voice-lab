@@ -1,0 +1,111 @@
+"""Run the local Windows live call or a reproducible paced replay."""
+
+import argparse
+import json
+import sys
+from time import perf_counter, sleep
+
+from audio import Wasapi, list_devices, recognizer, speak
+from call import Call
+from replay import Replay, measure, pace
+
+
+def log(event):
+    print(json.dumps(event, ensure_ascii=True), flush=True)
+
+
+def pump(call, history=None):
+    for event in call.drain_events():
+        log(event)
+        if history is not None:
+            history.append(event)
+
+
+def hardware(call, args, replay=None, history=None):
+    def process(mic, at):
+        return call.step(mic, at)[0] if replay is None else replay.step(mic, at)
+
+    with Wasapi(args.input_device, args.output_device, process, monitor=replay is not None) as device:
+        log({
+            "event": "devices_open", "input": device.input["name"], "output": device.output["name"],
+            "sample_rate": int(device.output["defaultSampleRate"]),
+        })
+        deadline = perf_counter() + (45 if replay else args.seconds or float("inf"))
+        try:
+            while perf_counter() < deadline and (replay is None or not replay.finished):
+                if not device.stream.is_active():
+                    raise RuntimeError("The WASAPI duplex stream stopped")
+                pump(call, history)
+                sleep(0.02)
+        finally:
+            pump(call, history)
+    log({"event": "devices_closed", "duplex_callbacks": device.callbacks, "duplex_flags": device.callback_flags})
+    return device
+
+
+def run_replay(call, args):
+    replay, history = Replay(call), []
+    if args.hardware:
+        device = hardware(call, args, replay, history)
+    else:
+        pace(replay, perf_counter() + 45, lambda: pump(call, history))
+    pump(call, history)
+    if not replay.finished:
+        raise RuntimeError("Replay did not finish within 45 seconds")
+    summary, endpoints, cut = replay.verify(history)
+    log(summary)
+    if args.hardware:
+        log({
+            "event": "hardware_measurement",
+            "loopback_flags": device.monitor_flags,
+            "loopback_error": device.monitor_error,
+            "digital_output": measure(replay, endpoints, cut, device.monitor_frames, min_score=0.8),
+            "speaker_to_microphone": measure(replay, endpoints, cut, device.mic_frames, min_score=0.5),
+        })
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest="mode", required=True)
+    modes.add_parser("devices", help="list WASAPI microphones and speakers")
+    live = modes.add_parser("live", help="take input from the microphone and play replies")
+    replay = modes.add_parser("replay", help="exercise all speech components with synthetic speech")
+    live.add_argument("--seconds", type=float, help="stop after this many seconds (default: Ctrl+C)")
+    replay.add_argument("--hardware", action="store_true", help="play through WASAPI and measure playback")
+    for mode in (live, replay):
+        mode.add_argument("--input-device", type=int, help="WASAPI input index")
+        mode.add_argument("--output-device", type=int, help="WASAPI output index")
+        mode.add_argument("--model", default="tiny.en", help="faster-whisper model name or local path")
+        mode.add_argument("--download-model", action="store_true", help="allow a model download on startup")
+        mode.add_argument("--threshold", type=float, default=0.009, help="voice RMS threshold, 0 to 1")
+    args = parser.parse_args()
+    if args.mode == "devices":
+        list_devices()
+        return 0
+    if not 0 < args.threshold < 1:
+        parser.error("--threshold must be between 0 and 1")
+    if args.mode == "live" and args.seconds is not None and not args.seconds > 0:
+        parser.error("--seconds must be positive")
+    if args.mode == "replay" and not args.hardware and (args.input_device is not None or args.output_device is not None):
+        parser.error("device indices require replay --hardware")
+
+    call = None
+    try:
+        call = Call(recognizer(args.model, args.download_model), speak, args.threshold)
+        if args.mode == "live":
+            hardware(call, args)
+        else:
+            run_replay(call, args)
+    except KeyboardInterrupt:
+        return 130
+    except (RuntimeError, OSError, ValueError) as error:
+        print(f"expJ: {error}", file=sys.stderr)
+        return 1
+    finally:
+        if call:
+            call.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

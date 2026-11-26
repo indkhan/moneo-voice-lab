@@ -1,0 +1,167 @@
+"""Offline speech engines and a Windows WASAPI duplex transport."""
+
+from contextlib import ExitStack
+from time import perf_counter
+
+import numpy as np
+
+from call import FRAME, FRAME_MS
+
+
+def recognizer(model, download):
+    from faster_whisper import WhisperModel
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    try:
+        whisper = WhisperModel(
+            model, device="cpu", compute_type="int8", cpu_threads=4, local_files_only=not download
+        )
+    except LocalEntryNotFoundError as error:
+        raise RuntimeError(f"Model {model!r} is missing. Use --download-model or point --model at a local copy.") from error
+
+    def transcribe(pcm):
+        samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768
+        segments, _ = whisper.transcribe(
+            samples, language="en", beam_size=1, condition_on_previous_text=False
+        )
+        return " ".join(segment.text.strip() for segment in segments).strip()
+
+    return transcribe
+
+
+def speak(text, voice_name="Microsoft Zira Desktop"):
+    import pythoncom
+    from win32com.client import Dispatch
+
+    pythoncom.CoInitialize()
+    voice = stream = format_ = None
+    try:
+        voice = Dispatch("SAPI.SpVoice")
+        voice.Voice = voice.GetVoices(f"Name={voice_name}").Item(0)
+        stream = Dispatch("SAPI.SpMemoryStream")
+        format_ = Dispatch("SAPI.SpAudioFormat")
+        format_.Type = 18  # SAFT16kHz16BitMono
+        stream.Format = format_
+        voice.AllowAudioOutputFormatChangesOnNextSet = False
+        voice.AudioOutputStream = stream
+        voice.Speak(text)
+        pcm = np.frombuffer(bytes(stream.GetData()), dtype="<i2")
+        signal = np.flatnonzero(np.abs(pcm.astype(np.int32)) >= 128)
+        if not len(signal):
+            raise RuntimeError("SAPI returned silent audio")
+        return pcm[signal[0] : signal[-1] + 1].tobytes()
+    finally:
+        voice = stream = format_ = None
+        pythoncom.CoUninitialize()
+
+
+def convert(pcm, channels, count):
+    samples = np.frombuffer(pcm, dtype="<i2")
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1)
+    if len(samples) == count:
+        return samples.astype("<i2", copy=False).tobytes()
+    if len(samples) % count == 0:
+        samples = samples.reshape(count, -1).mean(axis=1)
+    else:
+        positions = np.arange(count) * (len(samples) / count)
+        samples = np.interp(positions, np.arange(len(samples)), samples)
+    return samples.astype("<i2").tobytes()
+
+
+class Wasapi:
+    def __init__(self, input_index, output_index, process, monitor=False):
+        self.input_index = input_index
+        self.output_index = output_index
+        self.process = process
+        self.monitor = monitor
+        self.stack = ExitStack()
+        self.callbacks = 0
+        self.callback_flags = 0
+        self.monitor_frames = []
+        self.mic_frames = []
+        self.monitor_flags = 0
+        self.monitor_error = None
+
+    def __enter__(self):
+        import pyaudiowpatch as pa
+
+        self.pa = pa
+        try:
+            driver = self.stack.enter_context(pa.PyAudio())
+            host = driver.get_host_api_info_by_type(pa.paWASAPI)
+            self.input = driver.get_device_info_by_index(
+                host["defaultInputDevice"] if self.input_index is None else self.input_index
+            )
+            self.output = driver.get_device_info_by_index(
+                host["defaultOutputDevice"] if self.output_index is None else self.output_index
+            )
+            if (
+                self.input["hostApi"] != host["index"]
+                or self.output["hostApi"] != host["index"]
+                or self.input["isLoopbackDevice"]
+            ):
+                raise ValueError("Select a WASAPI microphone and speaker from the devices list")
+            rate = int(self.output["defaultSampleRate"])
+            self.frame_size = rate * FRAME_MS // 1_000
+            self.stream = self.stack.enter_context(driver.open(
+                format=pa.paInt16, channels=1, rate=rate, frames_per_buffer=self.frame_size,
+                input=True, input_device_index=self.input["index"],
+                output=True, output_device_index=self.output["index"],
+                stream_callback=self.duplex, start=False,
+            ))
+            if self.monitor:
+                self.open_monitor(driver)
+            self.stream.start_stream()
+            return self
+        except BaseException:
+            self.stack.close()
+            raise
+
+    def __exit__(self, *exc):
+        self.stack.__exit__(*exc)
+
+    def open_monitor(self, driver):
+        try:
+            device = driver.get_wasapi_loopback_analogue_by_dict(self.output)
+            rate = int(device["defaultSampleRate"])
+            channels = device["maxInputChannels"]
+
+            def collect(pcm, frames, _times, flags):
+                at = perf_counter()
+                self.monitor_flags |= flags
+                self.monitor_frames.append((at, convert(pcm, channels, round(frames * FRAME / frame_size))))
+                return None, self.pa.paContinue
+
+            frame_size = rate * FRAME_MS // 1_000
+            self.stack.enter_context(driver.open(
+                format=self.pa.paInt16, channels=channels, rate=rate, frames_per_buffer=frame_size,
+                input=True, input_device_index=device["index"], stream_callback=collect,
+            ))
+        except (OSError, ValueError) as error:
+            self.monitor_error = str(error)
+
+    def duplex(self, pcm, frames, _times, flags):
+        at = perf_counter()
+        if frames != self.frame_size:
+            raise RuntimeError(f"Expected {self.frame_size} device frames, got {frames}")
+        self.callbacks += 1
+        self.callback_flags |= flags
+        mic = convert(pcm, 1, FRAME)
+        if self.monitor:
+            self.mic_frames.append((at, mic))
+        output = self.process(mic, at)
+        return convert(output, 1, frames), self.pa.paContinue
+
+
+def list_devices():
+    import pyaudiowpatch as pa
+
+    with pa.PyAudio() as driver:
+        host = driver.get_host_api_info_by_type(pa.paWASAPI)
+        for device in driver.get_device_info_generator_by_host_api(host_api_index=host["index"]):
+            if device["isLoopbackDevice"]:
+                continue
+            role = "input" if device["maxInputChannels"] else "output"
+            default = " (default)" if device["index"] == host[f"default{role.title()}Device"] else ""
+            print(f"{device['index']:2}  {role:6}  {device['name']}{default}")

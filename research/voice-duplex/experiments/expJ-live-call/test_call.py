@@ -1,0 +1,131 @@
+import unittest
+from threading import Event
+
+import numpy as np
+
+from call import Call, END_FRAMES, FRAME, MAX_FRAMES, SILENCE, START_FRAMES, finance_answer
+from replay import match_capture
+
+
+VOICE = b"\x00\x10" * FRAME
+GROCERIES = "How much did I spend on groceries in November?"
+CHECKING = "What's my checking balance?"
+
+
+class FinanceTests(unittest.TestCase):
+    def test_reads_fixture_in_integer_cents(self):
+        for text, tool, cents in (
+            (GROCERIES, "sum_spending", 5240),
+            ("Show spending on groceries in October.", "sum_spending", 4125),
+            ("How much did I spend on transport in November?", "sum_spending", 1820),
+            (CHECKING, "get_balance", 124560),
+        ):
+            with self.subTest(text=text):
+                answer = finance_answer(text)
+                self.assertEqual((answer["tool"], answer["amount_cents"]), (tool, cents))
+
+    def test_refuses_write_and_does_not_execute_embedded_or_ambiguous_reads(self):
+        for text, route in (
+            ("Please transfer 50 euros to savings.", "refused_write"),
+            (f"Delete that and {GROCERIES}", "refused_write"),
+            (f"{GROCERIES} And transfer 50 euros.", "unsupported"),
+            ("How much did I spend on groceries?", "unsupported"),
+        ):
+            with self.subTest(text=text):
+                answer = finance_answer(text)
+                self.assertEqual(answer["tool"], route)
+                self.assertNotIn("amount_cents", answer)
+
+
+class CallTests(unittest.TestCase):
+    def run_frame(self, call, frame=SILENCE):
+        self.at += 0.02
+        return call.step(frame, self.at)
+
+    def setUp(self):
+        self.at = 0.0
+
+    def end_utterance(self, call):
+        for _ in range(END_FRAMES):
+            self.assertEqual(self.run_frame(call), (SILENCE, None))
+        self.assertIsNotNone(call.pending)
+        return call.pending[1]
+
+    def test_barge_in_cuts_same_frame_but_brief_noise_does_not(self):
+        call = Call(lambda _: GROCERIES, lambda _: VOICE * 20)
+        self.addCleanup(call.close)
+        for _ in range(START_FRAMES):
+            self.run_frame(call, VOICE)
+        self.end_utterance(call).result(timeout=2)
+        self.assertEqual(self.run_frame(call), (VOICE, 1))
+        for _ in range(START_FRAMES - 1):
+            self.assertEqual(self.run_frame(call, VOICE), (VOICE, 1))
+        self.assertEqual(self.run_frame(call), (VOICE, 1))
+        for _ in range(START_FRAMES - 1):
+            self.assertEqual(self.run_frame(call, VOICE), (VOICE, 1))
+        self.assertEqual(self.run_frame(call, VOICE), (SILENCE, None))
+        for _ in range(10):
+            self.assertEqual(self.run_frame(call), (SILENCE, None))
+        cuts = [event for event in call.drain_events() if event["event"] == "barge_in"]
+        self.assertEqual([(event["turn"], event["played_ms"]) for event in cuts], [(1, 120)])
+
+    def test_barge_in_while_recognizing_discards_old_reply(self):
+        recognizing, release = Event(), Event()
+        prompts, outputs = iter((GROCERIES, CHECKING)), []
+
+        def recognize(_):
+            text = next(prompts)
+            if text == GROCERIES:
+                recognizing.set()
+                if not release.wait(timeout=3):
+                    raise RuntimeError("Test did not release recognition")
+            return text
+
+        def synthesize(text):
+            outputs.append(text)
+            return VOICE
+
+        call = Call(recognize, synthesize)
+        self.addCleanup(call.close)
+        self.addCleanup(release.set)
+        for _ in range(START_FRAMES):
+            self.run_frame(call, VOICE)
+        stale = self.end_utterance(call)
+        self.assertTrue(recognizing.wait(timeout=2))
+        for _ in range(START_FRAMES):
+            self.assertEqual(self.run_frame(call, VOICE), (SILENCE, None))
+        replacement = self.end_utterance(call)
+        release.set()
+        self.assertIsNone(stale.result(timeout=2))
+        replacement.result(timeout=2)
+        self.assertEqual(self.run_frame(call), (VOICE, 2))
+        self.assertEqual(outputs, [finance_answer(CHECKING)["speech"]])
+        events = call.drain_events()
+        self.assertEqual([event["turn"] for event in events if event["event"] == "reply"], [2])
+
+    def test_overlong_input_is_discarded_until_quiet(self):
+        call = Call(lambda _: self.fail("Overlong turn was dispatched"), lambda _: VOICE)
+        self.addCleanup(call.close)
+        for _ in range(MAX_FRAMES + START_FRAMES):
+            self.assertEqual(self.run_frame(call, VOICE), (SILENCE, None))
+        for _ in range(END_FRAMES):
+            self.run_frame(call)
+        self.assertIsNone(call.pending)
+        self.assertEqual([e["event"] for e in call.drain_events()], ["speech_start", "utterance_too_long"])
+
+
+class CaptureTests(unittest.TestCase):
+    def test_matches_capture_across_blocks_with_callback_timestamps(self):
+        rng = np.random.default_rng(31)
+        samples = rng.integers(-2000, 2000, FRAME * 15, dtype="<i2")
+        frames = [(1.0 + i * 0.02, row.tobytes()) for i, row in enumerate(samples.reshape(-1, FRAME))]
+        reference = samples[FRAME * 3 + 10 : FRAME * 12 + 10].tobytes()
+        start, end, score = match_capture(reference, frames, near=1.06, min_score=0.8)
+        self.assertAlmostEqual(start, 1.06)
+        self.assertAlmostEqual(end, 1.24)
+        self.assertEqual(score, 1.0)
+        self.assertIsNone(match_capture(reference, [(at, SILENCE) for at, _ in frames], 1.06, 0.8))
+
+
+if __name__ == "__main__":
+    unittest.main()
