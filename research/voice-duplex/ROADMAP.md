@@ -130,6 +130,12 @@ Each one can be taken by a different agent. "Needs" lists what must exist first.
 - The claim to defend: a full-duplex call whose state is a runnable typed object, updated on every word including overlapped speech, on a laptop CPU, with fewer wrong numbers and better handling of corrections than a general voice model. Earlier work to credit is listed in LOG 5 and 7.
 - **Needs:** A to H as far as they got.
 
+### J. Concurrent tasks and delivery after interruption
+
+Track task identity, query revision, ledger snapshot, completion and how much of each answer reached playback. Exercise two reads while one period changes, a cancellation that names one task, an ambiguous cancellation, and an interruption midway through an amount. Check the audible figure and whether every outstanding result eventually reaches the caller. Compare endpoint dispatch, whole-query speculation and subtotal reuse on the same event stream. Report per-task omissions, stale figures, paired correct-answer latency and resource use.
+
+The [scheduler replay](experiments/expH/) covers simulated release and cancellation. The [SQLite experiment](experiments/expI-query-reuse/) measures verified backend readiness. Connecting these to playback and held-out speakers remains open. Joi-Bench-Task provides an external coordination protocol. [Paper](https://arxiv.org/abs/2611.12118)
+
 ## Order and what can run side by side
 
 ```
