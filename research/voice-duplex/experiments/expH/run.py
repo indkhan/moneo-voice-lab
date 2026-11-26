@@ -22,6 +22,28 @@ def run(scenario, policy, profile, seed=SEED, trace=False):
     ).run()
 
 
+def release_violation(events, answer, at_ms):
+    """Evaluate publication against the input tape, independently of worker state."""
+    speaking = False
+    latest_version = None
+    for event in sorted(events, key=lambda event: event.at_ms):
+        if event.at_ms > at_ms:
+            break
+        if event.kind in {"speech_start", "speech_end"}:
+            speaking = event.kind == "speech_start"
+        elif event.task == answer.task:
+            if event.kind in {"partial", "final"}:
+                if latest_version is None or event.version > latest_version:
+                    latest_version = event.version
+            elif event.kind == "cancel" and latest_version is not None:
+                return "cancelled_at_release"
+    if latest_version != answer.version:
+        return "superseded_at_release"
+    if speaking:
+        return "during_user_speech"
+    return None
+
+
 def score(scenario, replay):
     targets = {(target.task, target.version): target for target in scenario.targets}
     latencies = {}
@@ -41,6 +63,8 @@ def score(scenario, replay):
             violations["wrong_intent"] += 1
         elif answer.key != target.intent.read_key(epoch) or answer.cents != synthetic_read(answer.key):
             violations["wrong_read_or_snapshot"] += 1
+        elif reason := release_violation(scenario.events, answer, at_ms):
+            violations[reason] += 1
         elif identity in latencies:
             violations["duplicate_amount"] += 1
         else:
@@ -148,6 +172,17 @@ def focused_results():
                                           for (task, version), latency in latencies.items()},
                 "statuses": [list(status) for status in replay.statuses],
             }
+
+    guarded = next(policy for policy in POLICIES if policy.name == "guarded")
+    for name, delayed_ms, reason in (
+        ("correction_after_amount", 651, "superseded_at_release"),
+        ("playback_only_barge", 650, "during_user_speech"),
+    ):
+        scenario = next(tape for tape in FOCUSED if tape.name == name)
+        replay = run(scenario, guarded, FOCUSED_PROFILE)
+        replay.deliveries[0] = (delayed_ms, replay.deliveries[0][1])
+        counts, violations, _ = score(scenario, replay)
+        verify(violations == {reason: 1} and counts["answers_missing"] == 1, name)
 
     for intent in (ADD, UNKNOWN):
         try:

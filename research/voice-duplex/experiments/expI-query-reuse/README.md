@@ -49,3 +49,7 @@ python -B research/voice-duplex/experiments/expI-query-reuse/benchmark.py
 ```
 
 The command writes [per-replay measurements](runs.csv) and [aggregate measurements](results.json) beside the script. Use `--out DIRECTORY` to keep a separate run. The aggregate includes runtime versions and SHA-256 hashes of the ledger and ordered held-out traces. The recorded run used Python 3.11.9 and SQLite 3.45.1. [Benchmark runner](benchmark.py) · [Ledger, trace generator and oracle](workload.py)
+
+## Independent repeat
+
+Across the same trace and repetition, the median saving from component reuse over whole-query speculation was 0.187 ms in the published run and 0.186 ms on repeat. The 0.99 ms difference between the published policy medians is a different statistic. CPU and p95 rankings reversed on repeat. Both runs verified every final amount. See the [independent scheduling audit](../../scheduling-audit.md) for workload coverage, timing resolution and independent ledger verification.

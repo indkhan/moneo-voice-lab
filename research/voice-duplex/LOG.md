@@ -499,3 +499,9 @@ The [SQLite benchmark](experiments/expI-query-reuse/README.md) executed three po
 Reviewed seven requested papers and the Thinking Machines interaction-model report. The [literature notes](agency-literature.md) document each mechanism, evidence, limits and follow-up experiments. All paper scores in this entry are author-reported. No models were run for the review.
 
 Joi-Bench-Task evaluates coordination during execution and spoken delivery. This corrects the earlier architecture review's claim about the absence of a benchmark. Added roadmap package J to track completed work through audible delivery. A candidate contribution is preserving exact financial results across revisions while measuring what listeners actually hear. Evidence for that claim still requires a matched audio evaluation.
+
+## 24. Independent scheduling audit and scorer correction (2026-11-26)
+
+The [audit](scheduling-audit.md) found that moving an otherwise valid release into user speech or past its superseding correction could earn full credit. The expH scorer now checks input events through release time independently of worker state. Both tampered deliveries are rejected by regression checks. Reran the complete expH check after the fix. All stored policy results reproduced without regenerating the baseline.
+
+A second expI run verified all 540 delivered amounts. The typical within-pair improvement from subtotal reuse over whole-query speculation was 0.19 ms on both runs. CPU and p95 rankings reversed. Held-out traces are new parameter draws within the same 12 scripted families. The audit retained its failed cleanup attempt, rerun details and alternative probes.
