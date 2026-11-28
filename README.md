@@ -16,7 +16,7 @@ The lab gives voice experiments their own development cycle. [Moneo](https://git
 
 The [research log](research/voice-duplex/LOG.md) records model evaluations, benchmark results, and design decisions. The [roadmap](research/voice-duplex/ROADMAP.md) and [experiments](research/voice-duplex/experiments/) were imported from Moneo at commit `7911afae`. The import also includes the in-progress Sherpa-ONNX benchmark from that checkout.
 
-Some scripts require Moneo's QA environment, model downloads, or local audio inputs. The repository includes benchmark results and text from test sessions. Voice recordings are kept outside the repository.
+Some scripts require Moneo's QA environment, model downloads, or local audio inputs. Keep recordings and everything derived from them under the Git-ignored `audio/` directory at the root of this checkout. This includes source filenames, speaker assignments, clips, transcripts and model checkpoints trained on the recordings.
 
 ## Repository map
 

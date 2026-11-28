@@ -1,0 +1,45 @@
+# The entire private corpus, including references, manifests, models and exports.
+/audio/
+
+# Audio and recognizer output from experiments run elsewhere in the checkout.
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.opus
+*.webm
+*.aac
+*.aiff
+*.m4b
+*.mp4
+*.wma
+hyp_*.json
+bench_times.json
+recordings/
+moneo-voice-tests/
+
+# Model files and downloads
+*.onnx
+*.gguf
+*.bin
+*.safetensors
+*.pt
+models/
+
+# Secrets
+.env
+.env.*
+
+# Python and Node
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
