@@ -27,10 +27,14 @@ uv run --python 3.11 --with faster-whisper==1.2.1 python "$f/prepare_corpus.py"
 
 The bundled Silero detector uses a threshold of 0.5, a minimum speech duration of 150 ms, 850 ms of silence, 200 ms of padding and a 25 s maximum speech span. A candidate can contain several requests or only the beginning of one. The full WAV preserves the evidence needed to revisit a cut. Preparation applies no gain change or denoising.
 
-3. Run the local comparison and optional reading-script lookup. Whisper uses its pinned, cached `Systran/faster-whisper-base.en` snapshot. For a new machine, fetch its public weights first. To include Parakeet, supply the directory containing its Sherpa non-streaming int8 encoder, decoder, joiner and tokens. Repeated runs reuse matching audio and model settings. [Paired ASR results and model commands](paired-asr.md)
+3. Run the local comparison and optional reading-script lookup. The commands below use this lab machine's Parakeet cache. On another machine, point `$parakeetModel` to the Sherpa non-streaming int8 export. For Whisper alone, omit `--parakeet-dir $parakeetModel` and the active report will contain the two Whisper variants. Repeated runs reuse matching audio and model settings. [Paired ASR results and model commands](paired-asr.md)
 
 ```powershell
-uv run --python 3.11 --with faster-whisper==1.2.1 python "$f/bench_corpus.py"
+# One-time setup if the public Whisper weights are missing
+hf download Systran/faster-whisper-base.en config.json model.bin tokenizer.json vocabulary.txt --revision 3d3d5dee26484f91867d81cb899cfcf72b96be6c
+
+$parakeetModel = Join-Path $env:USERPROFILE "moneo-voice-tests/models/sherpa/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming"
+uv run --python 3.11 --with faster-whisper==1.2.1 --with sherpa-onnx==2.0.1 python "$f/bench_corpus.py" --parakeet-dir $parakeetModel
 uv run --python 3.11 --with faster-whisper==1.2.1 python "$f/reading_matches.py"
 ```
 
@@ -42,7 +46,7 @@ The reading index looks for whole turns anywhere in parts 1–3. Reordered, omit
 python "$f/review.py" serve
 ```
 
-Open the printed loopback URL. Select a recording or filter to clips where a number or currency changed. Play the selected span or add up to three seconds of context on either side. The green waveform marks the span to transcribe. Type the words actually spoken, including corrections, then choose the material type. **Verify & next** saves a reference, **Save as pending** keeps a draft and **Exclude clip** records an unusable example. Model transcripts and suggested passages start collapsed. Opening them is recorded on the saved review. Edits persist in `audio/reviews.sqlite3`. Restart the server after preparing or decoding another batch.
+Open the printed loopback URL. Select a recording or filter to clips where a number or currency changed. Play the selected span or add up to three seconds of context on either side. The green waveform marks the span to transcribe. Type the words actually spoken, including corrections, then choose the material type. **Verify & next** saves a reference, **Save as pending** keeps a draft and **Exclude clip** records an unusable example. Model transcripts and suggested passages start collapsed. Opening them is recorded on the saved review. Edits persist in `audio/reviews.sqlite3`. Reload the page after preparing or decoding another batch.
 
 ```powershell
 python "$f/review.py" export --split train

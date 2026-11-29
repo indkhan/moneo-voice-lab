@@ -30,20 +30,21 @@ class StaleReview(Exception):
 class Corpus:
     def __init__(self, root, splits):
         self.root = root.resolve()
+        self.splits = tuple(splits)
         manifest = json.loads((root / "manifest.json").read_text("utf-8"))
         if manifest["version"] != 1 or manifest["sample_rate"] != 16_000:
             raise ValueError("Expected a version 1 manifest with 16 kHz audio")
         self.rate = manifest["sample_rate"]
         self.clips = {}
         for rec in manifest["recordings"]:
-            if rec["split"] not in splits:
+            if rec["split"] not in self.splits:
                 continue
             for index, seg in enumerate(rec["segments"], 1):
                 self.clips[seg["id"]] = {
                     **seg, "index": index, "recording": rec["id"], "full_wav": rec["wav"],
                     "file": Path(rec["source"]).name, "speaker": rec["speaker"], "split": rec["split"],
                 }
-        report = "asr-test.json" if set(splits) == {"test"} else "asr.json"
+        report = "asr-test.json" if self.splits == ("test",) else "asr.json"
         asr_path = root / "experiments" / report
         self.asr = json.loads(asr_path.read_text("utf-8")) if asr_path.exists() else {}
         matches = root / "experiments" / "reading-matches.json"
@@ -193,7 +194,11 @@ class ReviewHandler(BaseHTTPRequestHandler):
             file, mime = ASSETS[target.path]
             self.respond((HERE / "review" / file).read_bytes(), mime + "; charset=utf-8")
         elif target.path == "/api/session":
-            self.json(self.server.corpus.session())
+            # A page reload picks up newly prepared clips and newly completed model runs.
+            current = self.server.corpus
+            corpus = Corpus(current.root, current.splits)
+            self.server.corpus = corpus
+            self.json(corpus.session())
         elif target.path == "/api/audio":
             query = parse_qs(target.query)
             try:
