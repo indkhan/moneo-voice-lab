@@ -18,7 +18,7 @@ At the 600 ms gap, both 360 ms settings cut all four unfinished requests and bot
 From the repository root, with the two Windows desktop voices installed, run the following in the expJ environment with pywin32, NumPy, faster-whisper 1.2.1 and ONNX Runtime (verified with 1.32.0). Silero weights ship with faster-whisper. The script uses local synthesis and inference, keeps audio in memory, and reads no corpus splits.
 
 ```powershell
-$py = "$env:TEMP/moneo-expj-voice-venv/Scripts/python.exe"
+$py = "research/voice-duplex/experiments/expJ-live-call/.venv/Scripts/python.exe"
 & $py research/voice-duplex/experiments/expF-recording-evaluation/boundaries/run.py
 ```
 

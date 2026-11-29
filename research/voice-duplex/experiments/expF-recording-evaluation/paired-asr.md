@@ -18,9 +18,10 @@ The reading index suggested turns for 53 of 183 clips, with 25 suggestions from 
 
 ## Reproduction
 
-From this experiment directory in PowerShell, with the Whisper model already cached and the Parakeet model directory assigned to `$parakeetModel`:
+From this experiment directory in PowerShell, use the cached English base snapshot at revision `3d3d5dee26484f91867d81cb899cfcf72b96be6c`. On this Windows lab machine the Sherpa export is in the model cache shown below. Set `$parakeetModel` to your own export directory on another machine. [Whisper weights](https://huggingface.co/Systran/faster-whisper-base.en/tree/3d3d5dee26484f91867d81cb899cfcf72b96be6c)
 
 ```powershell
+$parakeetModel = Join-Path $env:USERPROFILE "moneo-voice-tests/models/sherpa/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming"
 uv run --with faster-whisper==1.2.1 --with sherpa-onnx==2.0.1 python bench_corpus.py --threads 4 --parakeet-dir $parakeetModel
 uv run --with faster-whisper==1.2.1 --with sherpa-onnx==2.0.1 python reading_matches.py
 uv run --with faster-whisper==1.2.1 --with sherpa-onnx==2.0.1 python -m unittest discover

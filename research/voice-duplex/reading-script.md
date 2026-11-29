@@ -5,6 +5,7 @@ Sentences and short conversations with known words, so a recording of them can b
 How to record:
 
 - One recording per part, on a phone or laptop, in a normal room. Name the files `<your name>-part1.m4a`, `-part2`, and so on.
+- Partial readings, extra takes and free talk are useful too. Send each take separately and mention any skipped sections or a second reader if you remember. The lab can group several files from the same contributor.
 - Do not say the numbers or the labels. Just leave the pauses described for each part.
 - Speak the way you normally would, not slowly or carefully. If you stumble, carry on; do not repeat.
 - Say the names as written (Rewe, Lidl, Netto, and so on), even if you shop somewhere else: the test knows these names.

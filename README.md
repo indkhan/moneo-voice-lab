@@ -21,6 +21,7 @@ Some scripts require Moneo's QA environment, model downloads, or local audio inp
 ## Repository map
 
 - [Project plan](plan.md) defines the long-term goals and research principles.
+- [Private recording corpus](research/voice-duplex/experiments/expF-recording-evaluation/README.md) covers importing new speakers, listening to partial readings, comparing local recognizers and exporting verified training and evaluation references.
 
 - [Experiment index](research/voice-duplex/experiments/README.md) links each research area to its scripts, fixtures, and results.
 - [Research log](research/voice-duplex/LOG.md) records the findings. The [roadmap](research/voice-duplex/ROADMAP.md) includes the Moneo code map and QA commands.

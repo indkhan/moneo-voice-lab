@@ -4,6 +4,8 @@
 
 Build the best real-time, full-duplex voice assistant for personal finance, with a lightweight local conversational layer and powerful backend agents. The focus is natural interaction, not training a new voice foundation model.
 
+The competitive target is to outperform OpenAI Realtime and other voice assistants on financial conversations. Compare them on identical spoken requests, fixture tools and interruptions. Measure exact financial arguments, wrong or stale amounts heard, time to the completed correct amount, and recovery after a correction. Report coverage, resource use and the model version alongside each comparison.
+
 ## Desired behavior
 
 - Listen continuously, even while speaking. Handle interruptions, pauses, corrections and acknowledgements naturally. Stop playback immediately when genuinely interrupted.
