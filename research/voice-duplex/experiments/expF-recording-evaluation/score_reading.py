@@ -7,10 +7,6 @@ that needs no alignment of clips to sentences. Numbers are compared as words ("1
 """
 import glob, json, os, re, sys
 
-folder = sys.argv[1]
-script = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", "..", "reading-script.md")
-truth = " ".join(re.findall(r"^\d+\. (.+)$", open(script, encoding="utf-8").read(), re.M))
-
 SMALL = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 def say(n: int) -> list[str]:
@@ -39,17 +35,25 @@ KEY = ["rewe", "lidl", "netto", "amazon", "netflix", "spotify", "starbucks", "sc
 def kept(hyp, ref):
     return sum(min(ref.count(w), hyp.count(w)) for w in KEY), sum(ref.count(w) for w in KEY)
 
-ref = words(truth)
-sources = {}
-whistle = os.path.join(folder, "transcripts.json")
-if os.path.exists(whistle): sources["whistle"] = {r["clip"]: r["names"] for r in json.load(open(whistle, encoding="utf-8"))}
-if os.path.exists(os.path.join(folder, "reference.json")): sources["large-v3-turbo"] = json.load(open(os.path.join(folder, "reference.json"), encoding="utf-8"))
-for path in sorted(glob.glob(os.path.join(folder, "hyp_*.json"))):
-    sources[os.path.basename(path)[4:-5]] = json.load(open(path, encoding="utf-8"))
-result = {}
-for name, clips in sources.items():
-    hyp = words(" ".join(clips[c] for c in sorted(clips)))
-    k, kt = kept(hyp, ref)
-    result[name] = {"word errors %": round(100 * dist(hyp, ref) / len(ref), 1), "key words kept %": round(100 * k / kt)}
-    print(f"{name:18} {result[name]}")
-json.dump(result, open(os.path.join(folder, "reading_score.json"), "w", encoding="utf-8"), indent=1)
+def main():
+    folder = sys.argv[1]
+    script = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", "..", "reading-script.md")
+    truth = " ".join(re.findall(r"^\d+\. (.+)$", open(script, encoding="utf-8").read(), re.M))
+    ref = words(truth)
+    sources = {}
+    whistle = os.path.join(folder, "transcripts.json")
+    if os.path.exists(whistle): sources["whistle"] = {r["clip"]: r["names"] for r in json.load(open(whistle, encoding="utf-8"))}
+    if os.path.exists(os.path.join(folder, "reference.json")): sources["large-v3-turbo"] = json.load(open(os.path.join(folder, "reference.json"), encoding="utf-8"))
+    for path in sorted(glob.glob(os.path.join(folder, "hyp_*.json"))):
+        sources[os.path.basename(path)[4:-5]] = json.load(open(path, encoding="utf-8"))
+    result = {}
+    for name, clips in sources.items():
+        hyp = words(" ".join(clips[c] for c in sorted(clips)))
+        k, kt = kept(hyp, ref)
+        result[name] = {"word errors %": round(100 * dist(hyp, ref) / len(ref), 1), "key words kept %": round(100 * k / kt)}
+        print(f"{name:18} {result[name]}")
+    json.dump(result, open(os.path.join(folder, "reading_score.json"), "w", encoding="utf-8"), indent=1)
+
+
+if __name__ == "__main__":
+    main()

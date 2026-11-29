@@ -38,12 +38,12 @@ class Clip:
     frames: int
 
 
-def select_clips(root, manifest):
+def select_clips(root, manifest, splits=("train", "dev")):
     if manifest["version"] != 1 or manifest["sample_rate"] != RATE:
         raise ValueError("Unsupported prepared corpus format. Run prepare_corpus.py first.")
     clips, speakers, recordings = {}, set(), 0
     for rec in manifest["recordings"]:
-        if rec["split"] not in ("train", "dev"):
+        if rec["split"] not in splits:
             continue
         recordings += 1
         speakers.add(rec["speaker"])
@@ -54,7 +54,7 @@ def select_clips(root, manifest):
                 raise ValueError("Unexpected clip path or duplicate segment ID.")
             clips[key] = Clip(key, path, segment["end"] - segment["start"])
     if not clips:
-        raise ValueError("No train or development clips to compare.")
+        raise ValueError(f"No clips to compare in the selected splits: {', '.join(splits)}.")
     return list(clips.values()), {"recordings": recordings, "speaker_groups": len(speakers)}
 
 
@@ -151,11 +151,12 @@ def flags_for(hypotheses):
     return flags
 
 
-def benchmark(root, whisper_dir, parakeet_dir, threads, fresh):
+def benchmark(root, whisper_dir, parakeet_dir, threads, fresh, *, held_out=False):
     root = root.resolve()
     manifest_path = root / "manifest.json"
     manifest_bytes = manifest_path.read_bytes()
-    clips, summary = select_clips(root, json.loads(manifest_bytes))
+    splits = ("test",) if held_out else ("train", "dev")
+    clips, summary = select_clips(root, json.loads(manifest_bytes), splits)
     runs = decoders(whisper_dir, parakeet_dir, threads)
     run_id = datetime.now(timezone.utc).isoformat()
     output_dir = root / "experiments"
@@ -200,9 +201,9 @@ def benchmark(root, whisper_dir, parakeet_dir, threads, fresh):
     with FileLock(root / "prepared" / ".prepare.lock"):
         if manifest_path.read_bytes() != manifest_bytes:
             raise ValueError("Corpus changed during recognition. Run again to include the new inventory.")
-        atomic_json(output_dir / "asr.json", {
+        atomic_json(output_dir / ("asr-test.json" if held_out else "asr.json"), {
             "version": 1, "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
-            "variants": list(runs), "splits": ["train", "dev"],
+            "variants": list(runs), "splits": list(splits),
             "config": {name: cfg for name, (cfg, _) in runs.items()},
             "clips": texts, "flags": flags, "timings": timings, "summary": summary,
         })
@@ -216,7 +217,8 @@ if __name__ == "__main__":
     parser.add_argument("--parakeet-dir", type=Path, help="Also decode with the local Sherpa Parakeet Unified non-streaming int8 export")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--fresh", action="store_true", help="Measure again, bypassing private clip caches")
+    parser.add_argument("--held-out", action="store_true", help="Evaluate only test and write a separate asr-test.json")
     args = parser.parse_args()
     if args.threads < 1:
         parser.error("--threads must be positive")
-    benchmark(args.audio_root, args.whisper_dir, args.parakeet_dir, args.threads, args.fresh)
+    benchmark(args.audio_root, args.whisper_dir, args.parakeet_dir, args.threads, args.fresh, held_out=args.held_out)

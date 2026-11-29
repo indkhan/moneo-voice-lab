@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recording review · Moneo Voice Lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="page-head">
+    <div><div class="project">Moneo Voice Lab</div><h1>Recording review</h1></div>
+    <div class="progress"><span id="progress-text">Loading clips…</span><progress id="progress" value="0" max="1"></progress></div>
+  </header>
+  <main>
+    <aside aria-label="Clip queue">
+      <div class="section-head"><h2>Clip queue</h2><output id="count"></output></div>
+      <div class="filters">
+        <div><label for="split">Split</label><select id="split"><option value="">All available</option></select></div>
+        <div><label for="status">Status</label><select id="status">
+          <option value="">All statuses</option><option value="pending">Pending</option>
+          <option value="verified">Verified</option><option value="excluded">Excluded</option>
+        </select></div>
+        <div class="wide"><label for="recording">Recording</label><select id="recording"><option value="">All recordings</option></select></div>
+        <div class="wide"><label for="risk">Review focus</label><select id="risk">
+          <option value="">All clips</option><option value="number_or_currency_changed">Number or currency changed</option>
+          <option value="hint_added">Name added with hints</option><option value="hint_changed">Whisper variants differ</option>
+          <option value="parakeet_disagrees">Parakeet and plain Whisper differ</option>
+          <option value="script">Possible script match</option>
+        </select></div>
+      </div>
+      <div id="queue" aria-label="Matching clips"></div>
+    </aside>
+    <section class="editor" aria-label="Selected clip">
+      <p id="notice" role="status" aria-live="polite"></p>
+      <div id="empty" hidden>No clips match these filters.</div>
+      <div id="detail" hidden>
+        <div class="clip-heading"><div><div id="source" class="meta"></div><h2 id="clip-title"></h2></div><span id="badge"></span></div>
+        <section class="player" aria-label="Clip audio">
+          <div class="player-head"><span id="timecode"></span><label class="check"><input type="checkbox" id="context"> Include 3 s of context</label></div>
+          <canvas id="wave" aria-hidden="true" height="76"></canvas>
+          <audio id="player" controls preload="auto" aria-label="Play selected recording clip"></audio>
+          <p id="audio-status" role="status"></p>
+        </section>
+        <label class="field" for="reference">Verbatim transcript</label>
+        <textarea id="reference" rows="4" maxlength="12000" spellcheck="false" autocomplete="off" placeholder="Enter the words you hear in the selected clip."></textarea>
+        <div class="kind"><label for="kind">Material</label><select id="kind"></select></div>
+        <details id="comparison"><summary>Compare model transcripts</summary><dl id="models"></dl></details>
+        <div class="actions">
+          <button id="verify" class="primary" type="button">Verify &amp; next</button>
+          <button id="draft" type="button">Save as pending</button>
+          <button id="exclude" class="quiet" type="button">Exclude clip</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

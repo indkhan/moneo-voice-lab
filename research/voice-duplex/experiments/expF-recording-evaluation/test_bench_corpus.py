@@ -54,6 +54,18 @@ class CorpusBenchmarkTests(unittest.TestCase):
             self.assertEqual(set(report["clips"]), {"train", "dev"})
             self.assertEqual(report["summary"]["cached"], {"plain": 1, "hinted": 1})
             self.assertEqual(report["summary"]["flagged"]["number_or_currency_changed"], 2)
+            # Explicit evaluation of a synthetic holdout must preserve the development run.
+            with wave.open(str(root / "missing.wav"), "wb") as wav:
+                wav.setparams((1, 2, bench.RATE, 0, "NONE", ""))
+                wav.writeframes(np.full(400, 789, dtype="<i2").tobytes())
+            manifest["recordings"][0]["segments"][0]["end"] = 400
+            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with patch.object(bench, "decoders", return_value=decoders), redirect_stdout(io.StringIO()):
+                bench.benchmark(root, None, None, 1, False, held_out=True)
+            held_out = json.loads((root / "experiments/asr-test.json").read_text(encoding="utf-8"))
+            self.assertEqual(held_out["splits"], ["test"])
+            self.assertEqual(set(held_out["clips"]), {"reserved"})
+            self.assertEqual(json.loads((root / "experiments/asr.json").read_text(encoding="utf-8")), report)
 
 
 if __name__ == "__main__":
