@@ -1,0 +1,43 @@
+# ExpM · Model and mechanism candidates (checked 2026-11-29)
+
+Every slot is open. This page records what each candidate's own card or abstract says, what that could change in our engine, and the cheapest experiment that would decide. All numbers are author-reported on their own setups unless a subdirectory below reports a local run. Six arXiv entries were read at the abstract level only.
+
+Local runs: [streaming-asr/](streaming-asr/) (streaming recognizers on train and dev recordings) and [turn-taking/](turn-taking/) (turn-end and backchannel detectors on the expF boundary timelines and synthetic overlaps).
+
+## Recognition
+
+| Candidate | What the source says | Why it matters here | Decisive local test |
+|---|---|---|---|
+| Parakeet Unified EN 0.6B (NVIDIA) | FastConformer-RNNT, buffered streaming (left context recomputed), 160 ms–2.08 s latency; WER 5.91 offline, 6.52 at 0.56 s, 8.44 at 0.16 s | Offline export was 1.5× faster than Whisper base on our corpus (LOG 29). Encoder states are reusable by heads | Chunked streaming on the corpus; stability and time to a stable amount |
+| Nemotron Labs Unified ASR 0.6B | Same family, initialized from TDT v3, 25 languages, offline 4.68 / 0.16 s 7.87 (English) | Multilingual owner requirement; NeMo/Linux only | Needs a CPU or ONNX export before a Windows test |
+| Parakeet Redux | 1.58-bit ternary TDT v3 encoder, 178 MB, 113× real time on 8 EPYC cores; WER 6.55 vs 6.26; offline only; VAD head on the subsampler | Cheapest high-quality offline pass; DEVL-style final verification candidate | Final-pass WER and amount agreement versus int8 Parakeet on dev, CPU time |
+| Parakeet Ultra | Post-trained TDT v3, WER 5.80; GPU numbers only | Accuracy ceiling for the Parakeet family | Same dev comparison on the 6 GB GPU |
+| Phonon 2.5 English (Fermion) | TDT v3 derivative, WER 4.82, CPU engine, word timings | Highest card accuracy among small local models | Dev accuracy proxy and CPU speed |
+| TranscribePsy | TDT v3 pruned to 254M and distilled; GGUF/Core ML; streaming in progress | Evidence that pruning plus distillation keeps quality | Later: EU variants for non-English owners |
+| Earlybird 29M | Predictive streaming: trained on mid-word cuts, emits each word ~90 ms before it ends plus a guess of the next two, calibrated confidence | Prediction plus confidence is exactly what speculative dispatch needs | Run if weights load; time to a correct amount and confidence calibration on amounts |
+| SpeedASR 65M | Offline Zipformer transducer, 7.38 leaderboard WER; Linux CUDA stack | Small, but no streaming and hard to run here | Deprioritized |
+| Rumble-2-Flash | Qwen3-ASR 0.6B fine-tune, digits/filler/verbatim switches, WER 6.60 | Filler retention may preserve correction cues ("no, actually") | Filler on/off on correction clips; amount and cue recovery |
+| Marimba | Typed decision heads on frozen Qwen3-ASR 0.6B features: term presence (layer heads), turn end (layer 18), speaker change (layer 12) | Validates the shared-encoder, many-heads design we are testing in expK | Turn-end readout versus SAVA on the boundary timelines |
+
+## Turn taking, isolation, codec, synthesis
+
+| Candidate | What the source says | Decisive local test |
+|---|---|---|
+| SAVA (Inworld) | 25.5M Mamba-2/attention, 40 ms frames, speech and turn-end probabilities, 3.8 ms/frame on M3 CPU, Apache-2.0 | 600 ms within- versus between-request gaps that both silence gates failed (LOG 30) |
+| Pipecat backchannel detector | 0.7–1M conv+GRU, 40 ms chunks, conditioned on assistant playback timing; 82–83% interruptions caught within 700 ms on held-out replays, 0.3 ms CPU | Backchannels versus floor-takes over playback; feeds expL's `barge` switch |
+| Voice Isolator (Inworld) | 58M causal band-split model, 63 ms algorithmic latency, 48 kHz, no echo reference input | Real-call noise; must be paired with echo cancellation |
+| Liquid Codec | 74M causal codec, 12.5 Hz, 12 tokens/frame, encode RTF 0.003 on one M4 thread | Native duplex streams later; not on the critical path now |
+| Small CPU TTS benchmark (2026-11-27) | 26 models on a 16-vCPU EPYC: Phonon 31m 82 ms first audio, WER 1.6%, UTMOS 4.43; PiVo-1.4M 5 ms, WER 2.4%, UTMOS 4.36; kale-tts-1-nano 133 ms, WER 1.6% | Figure-span-aware interruption and money intelligibility with Phonon 31m and PiVo against SAPI in expJ |
+
+## Mechanisms from the duplex literature
+
+| Source | Mechanism | Where it lands |
+|---|---|---|
+| SADAIR | Separate floor, generation, playback and task tracks; per-render-block grant check; revision fence with per-dispatch attempt IDs; suspend-and-resume on false interruptions | Implemented in expL's fence and gate. Suspend-and-resume is next |
+| Heartbeat Thinking | New input starts new reasoning calls; in-flight work runs on; a shared record of completed results feeds later calls | expL keeps late results for resume; a shared record across tasks is next |
+| Duopra | Front end decides whether and what to request; backend decides how; one self-contained request schema for tools and delegation | `protocol.Request` (text plus optional slots) |
+| Decode Early, Verify Late | Drafts during speech, one verification pass at the endpoint; finals 95–100% identical to offline | Streaming partials plus a Redux/Parakeet offline verify pass |
+| Speculative Listening | Draft the next chunk assuming silence, keep a runner-up branch, verify on arrival | Model-internal; relevant if we adopt a native duplex model |
+| An LLM Is All You Need; DuplexCascade | Turn control as tokens in the text stream, constrained by a state machine | Lexical turn control alternative to acoustic detectors |
+| Joi-Bench-Task | Timed interventions during execution and delivery; agents omit ≥23% of information after interruptions | expL's no-redeliver control reproduces this failure (58% missed) |
+| MOSS-Live | Foreground interaction model plus background model sharing task state; no code released | Architecture reference only |
