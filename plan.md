@@ -1,16 +1,38 @@
-﻿# Moneo Voice Lab — Project Plan
+# Moneo Voice Lab — Project Plan
 
 ## Goal
 
-Build a real-time, full-duplex voice assistant that handles personal finance more accurately and naturally than the best available alternatives. Keep private speech local and let independent backend tasks progress while the caller continues speaking. A modular pipeline, a native speech-to-speech model, a hybrid, or a new design can earn its place on the same call scenarios.
+Build a standalone, backend-agnostic, full-duplex voice engine. A lightweight foreground engine holds the conversation by itself: it listens continuously, speaks naturally, takes turns and handles ordinary exchanges without a backend. When a request needs deeper reasoning, tools, investigation or outside information, the foreground delegates it to a more capable backend through a generic interface and keeps talking. This mirrors the separation of conversation and reasoning in OpenAI Realtime, but the engine must sit on top of any reasoning system.
 
-The competitive target is to outperform OpenAI Realtime and other voice assistants on financial conversations. Compare them on identical spoken requests, fixture tools and interruptions. Measure exact financial arguments, wrong or stale amounts heard, time to the completed correct amount, and recovery after a correction. Report coverage, resource use and the model version alongside each comparison.
+Personal finance is the first demanding domain: exact amounts, corrections and approvals make wrong or stale speech easy to measure. MoneoChat is one possible backend. The engine must not depend on its implementation, and this lab does not modify it. Experiments use a simulated backend and synthetic ledgers behind the same interface.
+
+The main research focus is **intelligent conversational control**: continuous listening, natural speaking, interruptions, speculative execution, sharding independent sessions, and editing, branching, cancelling, resuming and coordinating several background tasks. Stopping speech never stops reasoning by itself. Speech, tasks and delivery have separate lifecycles.
+
+The competitive target is to outperform OpenAI Realtime and other voice assistants on these conversations. Compare them on identical spoken requests, fixture tools and interruptions. Measure exact arguments, wrong or stale amounts heard, time to the completed correct amount, and recovery after a correction. Report coverage, resource use and the model version alongside each comparison.
+
+## Architecture
+
+| Layer | Responsibility | Must not |
+|---|---|---|
+| Audio front end | Capture, echo handling, voice isolation, playback with sample-accurate position | Decide meaning |
+| Listening models | Streaming recognition, turn and backchannel detection, interruption detection, early intent heads, ideally from shared representations | Block on the backend |
+| Foreground controller | Dialogue state, turn taking, chit-chat, acknowledgements, status talk, delegation decisions, speech planning and release checks | Hold financial truth or run tools itself |
+| Session manager | One record per background task: identity, revision, branch, state, owner turn, result and delivery progress. Edit, branch, cancel, resume and prioritize tasks independently | Cancel a task because speech stopped |
+| Backend adapter | A generic request/stream/cancel/revise protocol. Any reasoning system (a hosted model, a local model, MoneoChat, a simulator) implements it | Leak backend-specific types into the controller |
+| Speech output | Incremental synthesis with interruptible, span-aware playback and spoken corrections | Speak a result whose revision is stale |
+
+The interface contract lives in [experiments/expL-session-engine](research/voice-duplex/experiments/expL-session-engine/README.md). Each component stays replaceable: a model wins its slot on matched quality, then efficiency.
+
+## Model philosophy
+
+No model is preferred because we already integrated or customized it. Whisper, Whistle, Woof, Parakeet and every newer candidate compete on the same recordings and call replays. Inspect internals (encoder states, streaming caches, decoder steps, codec frames), reuse computation across heads, and customize, fine-tune, distill, quantize or replace a model wherever that helps. Quality comes first, followed by efficiency. Parakeet was faster than Whisper offline on our corpus (LOG 29); its streaming caches, intermediate states and room for custom heads are now a primary investigation, with accuracy and live performance verified before any choice.
 
 ## Desired behavior
 
 - Listen continuously, even while speaking. Handle interruptions, pauses, corrections and acknowledgements naturally. Stop playback immediately when genuinely interrupted.
 - Start reasoning and safe read-only work as soon as enough of a request is understood, without waiting for the user to finish speaking. Revise or discard speculation when the request changes.
-- Run multiple independent reasoning sessions concurrently. Keep talking to the user, track each task, deliver results when appropriate, and support task-specific follow-ups, corrections, status checks and cancellation. Interrupting speech must not automatically cancel unrelated work.
+- Handle ordinary conversation in the foreground and delegate only what needs a backend. Say what was delegated and keep talking.
+- Run five or six independent background sessions concurrently. Track each task, deliver results when appropriate and in a sensible order even when they finish out of order, and support task-specific follow-ups, corrections, branches, status checks, pausing, resuming and cancellation. Interrupting speech must not cancel any task.
 - Answer straightforward financial questions quickly using reliable tools and structured data. Ground monetary facts in verified results, and require explicit approval for financial changes.
 
 ## How to choose an architecture

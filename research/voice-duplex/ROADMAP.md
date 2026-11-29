@@ -4,11 +4,11 @@ Use the [lab plan](../../plan.md) for research decisions and the [experiment ind
 
 ## Goal
 
-A voice call for Moneo that handles finance and conversational timing better than general-purpose voice systems. Compare the modular prototype with native speech-to-speech, hybrid and custom designs on the same grounded tasks. Laptop resource use matters alongside measured quality.
+A standalone, backend-agnostic, full-duplex voice engine. A lightweight foreground engine holds ordinary conversation itself and delegates reasoning, tools and investigation to any backend through a generic interface (see the [plan](../../plan.md#architecture)). Personal finance is the first test domain. MoneoChat is one possible backend; the engine does not depend on it, and the Moneo prototype notes below are history.
 
-The modular baseline keeps a typed object that spoken words can edit. A question card holds what, where and when so Moneo can calculate the answer. An “add this” request produces a draft the owner taps. A correction updates the object. Other architectures can use the same finance tools and approval flow.
+The core research is conversational control: continuous listening, interruptions, speculation, several concurrent background sessions, task-specific edits, branches, cancellation and resumption, and delivery of out-of-order results. Stopping speech does not stop reasoning. Every model slot stays open to a better candidate.
 
-It has to work for **any owner, not just the first one**: other accents, other ways of asking, other shops, currencies and languages. Rules tuned on one voice do not count as done.
+It has to work for **any speaker, not just the first one**: other accents, other ways of asking, other shops, currencies and languages. Rules tuned on one voice do not count as done.
 
 ## Current experiments
 
@@ -16,6 +16,9 @@ It has to work for **any owner, not just the first one**: other accents, other w
 - **Full-call measurement.** ExpJ paces microphone frames, interrupts a reply and checks the completed labeled amount in actual software output. It also supports WASAPI loopback. ExpH and ExpI test revisions and resource contention in the backend. [Duplex call](experiments/expJ-live-call/README.md) · [Concurrent tasks](experiments/expH/) · [Query reuse](experiments/expI-query-reuse/)
 - **Early reasoning.** ExpK compares a head on the recognizer's own encoder with a transcript gate, duration and shuffled-label controls. Its replay tests what one shared pass costs over a complete call. [Experiment K](experiments/expK-early-reads/README.md)
 - **Competitive evaluation.** The synthetic Realtime adapter and exact-argument scorer are ready. A hosted score and an equivalent local/device duplex comparison are open. [Comparison harness](experiments/expF-recording-evaluation/realtime-comparison/README.md)
+
+- **Foreground engine and sessions.** ExpL defines the generic backend protocol, a simulated backend and a session manager. Its replays cover ordinary turns, delegation, six concurrent tasks, task-specific corrections, cancellation, interruption and out-of-order completion. [Experiment L](experiments/expL-session-engine/README.md)
+- **Model candidates.** ExpM inventories newer recognition, turn-taking, isolation and synthesis models and tests the ones that run locally against the private corpus. [Experiment M](experiments/expM-model-candidates/README.md)
 
 ## Earlier Moneo prototype
 
@@ -136,6 +139,12 @@ These were the original research questions. Use the current evidence above to de
 - The same script against today's GPT-Live call, measured, not quoted. Public tests for changing your mind mid-sentence and talking over the assistant (Full-Duplex-Bench v3, EchoChain).
 - The claim to defend: a full-duplex call whose state is a runnable typed object, updated on every word including overlapped speech, on a laptop CPU, with fewer wrong numbers and better handling of corrections than a general voice model. Earlier work to credit is listed in LOG 5 and 7.
 - **Needs:** A to H as far as they got.
+
+### K. Backend-agnostic foreground engine
+
+- **Why:** the call must stay conversational while any backend reasons, and five or six tasks may be open at once.
+- **Build:** a backend protocol (submit, stream progress, revise, cancel, result with revision), a session manager with independent task lifecycles (edit, branch, pause, resume, cancel), a foreground policy that answers small talk locally and delegates the rest, and a delivery queue that orders out-of-order results and survives interruptions.
+- **Done when:** scripted and recorded calls show zero stale releases, zero tasks lost to a speech interruption, correct task targeting for corrections and cancellations, and measured time to each useful answer against a serial baseline.
 
 ### J. Concurrent tasks and delivery after interruption
 
