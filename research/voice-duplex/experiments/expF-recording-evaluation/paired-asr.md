@@ -6,11 +6,13 @@ The benchmark decodes the same train and development clips three ways on an Inte
 
 The paired run covered 183 clips (143 train and 40 dev) from nine recordings and three speaker groups, totaling 17.94 minutes. All 86 held-out clips were excluded.
 
-| Decoder | Decode real-time factor | Empty outputs |
-| --- | ---: | ---: |
-| Whisper plain | 0.1511 | 0 |
-| Whisper with vocabulary hint | 0.1532 | 1 |
-| Parakeet | 0.0973 | 0 |
+| Decoder | Real-time factor, resumed run | Real-time factor, uncached repeat | Decode seconds on repeat | Empty outputs |
+| --- | ---: | ---: | ---: | ---: |
+| Whisper plain | 0.1511 | 0.1370 | 147.48 | 0 |
+| Whisper with vocabulary hint | 0.1532 | 0.1383 | 148.85 | 1 |
+| Parakeet | 0.0973 | 0.0915 | 98.48 | 0 |
+
+The repeat decoded all 183 clips in one session with `--fresh`, using identical model files and settings. All 549 transcript strings reproduced exactly. Both runs ranked Parakeet fastest on these completed clips. Host load was uncontrolled. Streaming partials, time to a correct answer and real-speaker accuracy each require a separate measurement.
 
 Parakeet differed from plain Whisper on 105 clips after case and punctuation normalization. The hint changed 65 clips, increased the count of at least one vocabulary term on 36, and changed number or currency tokens on 16. No clip lost a vocabulary term by token count. The flags overlap, covering 111 distinct clips.
 

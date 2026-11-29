@@ -532,6 +532,8 @@ On the 183 train and development clips, finance-name hints changed 65 Whisper hy
 
 The portability PR supplied the starting Git exclusions. We added the entire private corpus directory so arbitrary filenames and derived references stay local. The agent-engineering PR's V1 and V4 proposals motivated the contributor holdout, paired hint comparison and inspection of unwanted vocabulary changes. Its five-speaker, 150-labeled-request target is still open. [PR 1](https://github.com/indkhan/moneo-voice-lab/pull/1) · [PR 2](https://github.com/indkhan/moneo-voice-lab/pull/2)
 
+A single-session repeat bypassed every ASR cache entry and reproduced all 549 transcript strings. Parakeet decoded the 1,076.3 s of clip audio in 98.5 s. Whisper took 147.5 s plain and 148.9 s with hints. These are offline CPU decoder times. [Configuration and both timing runs](experiments/expF-recording-evaluation/paired-asr.md)
+
 ## 30. Where the current local assistant fails (2026-11-29)
 
 The same 600 ms pause could occur within a request or between two requests. On four stock-speech examples of each at that gap, both energy gating and Silero cut all four unfinished requests at the 360 ms silence setting. At 850 ms both merged all four distinct request pairs. The test used two voices reading authored fragments and inserted known silence. This result argues for testing information in the words before choosing a longer fixed timeout. [Boundary experiment](experiments/expF-recording-evaluation/boundaries/README.md)
