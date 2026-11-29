@@ -1,16 +1,23 @@
 # Voice call research: roadmap
 
-For anyone (person or agent) picking up work on branch `t3/research-self-hosted-voice`. Read this first, then the part of `LOG.md` your package points to. `LOG.md` is the full history with every measurement; this file is only what is true now and what to do next.
+Use the [lab plan](../../plan.md) for research decisions and the [experiment index](experiments/README.md) for runnable work. The [log](LOG.md) records dated measurements. The Moneo implementation map and original work packages below came from the first modular prototype.
 
 ## Goal
 
-A voice call for Moneo that is better than a general voice model for this job, built from small parts that can be swapped (speech-to-text, the "editor" that understands the request, text-to-speech, any chat model behind it), and able to run on a laptop.
+A voice call for Moneo that handles finance and conversational timing better than general-purpose voice systems. Compare the modular prototype with native speech-to-speech, hybrid and custom designs on the same grounded tasks. Laptop resource use matters alongside measured quality.
 
-The idea that makes it different: **the call keeps one typed object and every spoken word edits it.** For a question the object is a question card (what, where, when) that Moneo's own code answers. For "add this" it is a draft of the record, shown as a card the owner taps. A correction ("no, last month", "not Rewe, Lidl") edits the object instead of starting over. Anything the object cannot hold goes to the chat model, exactly as the call works today.
+The modular baseline keeps a typed object that spoken words can edit. A question card holds what, where and when so Moneo can calculate the answer. An “add this” request produces a draft the owner taps. A correction updates the object. Other architectures can use the same finance tools and approval flow.
 
 It has to work for **any owner, not just the first one**: other accents, other ways of asking, other shops, currencies and languages. Rules tuned on one voice do not count as done.
 
-## Where things stand
+## Current experiments
+
+- **Real speech.** Ten originals from four contributor groups are prepared locally. The review queue covers 183 train and development clips with three recognition variants. Eighty-six clips are held back. Listening references are needed to evaluate adaptation on a new person. [Corpus and review workflow](experiments/expF-recording-evaluation/README.md)
+- **Full-call measurement.** ExpJ paces microphone frames, interrupts a reply and checks the completed labeled amount in actual software output. It also supports WASAPI loopback. ExpH and ExpI test revisions and resource contention in the backend. [Duplex call](experiments/expJ-live-call/README.md) · [Concurrent tasks](experiments/expH/) · [Query reuse](experiments/expI-query-reuse/)
+- **Early reasoning.** ExpK compares a head on the recognizer's own encoder with a transcript gate, duration and shuffled-label controls. Its replay tests what one shared pass costs over a complete call. [Experiment K](experiments/expK-early-reads/README.md)
+- **Competitive evaluation.** The synthetic Realtime adapter and exact-argument scorer are ready. A hosted score and an equivalent local/device duplex comparison are open. [Comparison harness](experiments/expF-recording-evaluation/realtime-comparison/README.md)
+
+## Earlier Moneo prototype
 
 | Piece | State | Evidence |
 |---|---|---|
@@ -23,16 +30,16 @@ It has to work for **any owner, not just the first one**: other accents, other w
 | A spoken call through GPT-Live with the fast path | **not tested, and will not be soon**: no budget for OpenAI credits; test through a local recogniser and the real chat route instead | LOG 12 |
 | Ears (talking over the assistant), local speech engine, changing an answer mid-sentence | not built; only simulated measurements | LOG 2 |
 
-The honest summary: the typed-object idea works and is safe (it hands off instead of guessing), but hand-written rules and a tiny recogniser are not good enough for real speech. The next gains come from real test data, a learned extractor and a better recogniser.
+The earlier small study found that a typed object could ground an answer, while the hand-written rules handed off many spoken requests. These observations motivated the private corpus and the learned alternatives above.
 
 ## Rules for working here
 
-1. **Safety of money.** Code on the fast path only reads. A write is only ever a card the owner taps (`agent_proposals`). Never create, change or accept a record from speech directly, and never act on words that are still arriving.
+1. **Safety of money.** Early work can prepare a read. Validate the final request and ledger revision before releasing a result. A write requires an owner-approved proposal (`agent_proposals`).
 2. **Never guess.** A question is answered by code only when every word is explained; a draft is shown only with a clear amount and something the owner already has. Otherwise return null and let the chat model take the turn. A wrong spoken number is the worst failure there is.
-3. **Test backend only.** Follow `AGENTS.md`: use `moneo-qa` (`.env.qa`), never the owner's data. Recordings and transcripts are personal data: keep them outside the repo and commit only scripts and totals.
+3. **Test backend only.** Use `moneo-qa` (`.env.qa`) or a synthetic ledger. Keep private recordings, labels, derived models and exports in the ignored `audio/` tree. Commit research code and aggregate results. [Lab instructions](../../AGENTS.md)
 4. **Real speech is the test.** Generated cases are a regression check. A change counts when it moves the real-recording scoreboard without adding a wrong answer.
 5. **Write down what you measured, including failures,** in `LOG.md` as a new numbered section. Say what was not measured.
-6. **Commit every small step** on this branch with a plain message. Do not push, open a pull request or merge unless asked.
+6. **Commit each meaningful experiment** with a plain message. Publishing work is a separate decision.
 7. **Keep parts swappable.** Nothing may assume one recogniser, one voice or one chat model.
 
 ## How to run things
@@ -67,12 +74,12 @@ Run the npm, TypeScript, and QA commands from the Moneo checkout root with the l
 
 ## Work packages
 
-Each one can be taken by a different agent. "Needs" lists what must exist first. Every package ends with numbers in `LOG.md` and an updated row in the table above.
+These were the original research questions. Use the current evidence above to decide which to pursue. Record the results of each completed experiment in `LOG.md`.
 
 ### A. The real test set and one scoreboard (do this first; everything else is judged by it)
 
 - **Why:** there are 18 real requests from one speaker. That is too few, and one voice says nothing about other people.
-- **Build:** a folder layout for recordings outside the repo (`<speaker>/<session>/` with clips, transcript, and a small label file per clip: kind = question / add / other, and the expected card or draft). One command that runs every speaker through recogniser + editors and prints: right, wrong, handed off, per speaker and per kind, plus word errors on the reading script.
+- **Build:** use the [local corpus](experiments/expF-recording-evaluation/README.md) for split assignments, clip references and verified transcripts. Extend the scorer to compare right, wrong and handed-off requests per contributor and request type, plus word errors on verified readings.
 - **Other speakers:** `reading-script.md` can be read by anyone. Also add public accented-English speech for the recogniser (for example Common Voice, L2-ARCTIC), and many written phrasings per intent from different writers and models for the editors. Report every score per speaker, never only the average.
 - **Done when:** at least 5 speakers and 150 labelled real requests; the scoreboard runs with one command; today's numbers are recorded as the baseline.
 - **Needs:** recordings from people. Nothing else.
