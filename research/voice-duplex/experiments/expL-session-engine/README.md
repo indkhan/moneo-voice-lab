@@ -85,6 +85,10 @@ Dev seeds gave the same ordering (e.g. median 22.6 s concurrent, 10.5 s no ack, 
 - **Speculation and batching did not pay here.** Submitting on a partial request used 11% more backend attempts and changed the median by under 0.3 s, because the answer waited for airtime anyway. Batching three figures per utterance gave longer utterances that callers interrupted more.
 - The best balance in this replay is `lean` (brief acks, conversation first, speculative revise): 12.4 s median, 0.7 s small-talk reply, no stale figures. It is a candidate, not a decision.
 
+## How accurate must the barge-in classifier be?
+
+[sweep_detector.py](sweep_detector.py) injects classifier errors under `lean` on the 500 evaluation calls ([detector_sweep.json](detector_sweep.json)). Stopping on backchannels is cheap: at a 50% false-stop rate the median rose from 12.4 to 13.6 s, and truncated figures from 1,005 to 1,125. The naive rule (any speech stops playback) cost more: 17.3 s. Missing real floor-takes looked *better* on latency (8.6 s at a 50% miss rate) because the assistant talked through the caller; talk-over rose from 1.6 to 2.6 s per call. Latency alone therefore rewards ignoring the caller. A detector comparison must report talk-over during floor-takes as a primary outcome, and missed floor-takes need a separate count before any tuning.
+
 ## Limits
 
 Listening is perfect except for the backchannel classifier switch: intents, referents and endpoints arrive labelled. Speech timing is text length at a fixed rate, so "heard" means reached playback in the simulation. The caller model (gaps, 4 s patience, reactive interruptions) is constructed and drives talk-over and truncation counts. The backend's revise cost (0.6× a fresh query) is assumed. No naturalness judgement exists yet. Next steps: run the same tapes through recorded speech and a real recognizer (expM), replace labelled events with detector output, and put a real local or hosted reasoning backend behind `protocol.Backend`.
@@ -96,6 +100,7 @@ Python 3.11.9, standard library only, no network. From this directory:
 ```powershell
 python -B -m unittest test_engine      # 13 invariants, including tampered-log checks on the scorer
 python -B run.py --check               # reproduces results.json (about 2 minutes)
+python -B sweep_detector.py --write    # classifier error sweep
 python -B run.py --trace six_concurrent --policy lean
 python -B run.py --trace gen1013 --policy interrupt_cancels --profile deep_backend
 ```

@@ -9,7 +9,7 @@ Behaviour that competes in the experiment is set by `Policy`.
 from dataclasses import dataclass, field, replace
 
 from protocol import Request
-from sim import fmt_cents
+from sim import fmt_cents, unit
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,8 @@ class Policy:
     yield_ms: float = 0.0             # pause between the engine's own utterances to let the caller in
     naive_ms: float = 200.0
     classifier_ms: float = 300.0
+    bc_false_stop: float = 0.0        # classifier errors: a backchannel stops playback
+    floor_miss: float = 0.0           # classifier errors: a floor-take is talked through
 
 
 @dataclass
@@ -87,8 +89,11 @@ class Engine:
         if self.speaker.speaking:
             if self.p.barge == "naive":
                 self.loop.after(self.p.naive_ms, self._barge_check, utt_id)
-            elif not backchannel:
-                self.loop.after(self.p.classifier_ms, self._barge_check, utt_id)
+            else:
+                draw = unit("barge", utt_id, self.loop.now)
+                stop = draw < self.p.bc_false_stop if backchannel else draw >= self.p.floor_miss
+                if stop:
+                    self.loop.after(self.p.classifier_ms, self._barge_check, utt_id)
 
     def _barge_check(self, utt_id):
         if self.user_speaking == utt_id and self.speaker.speaking:

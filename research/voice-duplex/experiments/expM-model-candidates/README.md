@@ -41,3 +41,22 @@ Local runs: [streaming-asr/](streaming-asr/) (streaming recognizers on train and
 | An LLM Is All You Need; DuplexCascade | Turn control as tokens in the text stream, constrained by a state machine | Lexical turn control alternative to acoustic detectors |
 | Joi-Bench-Task | Timed interventions during execution and delivery; agents omit ≥23% of information after interruptions | expL's no-redeliver control reproduces this failure (58% missed) |
 | MOSS-Live | Foreground interaction model plus background model sharing task state; no code released | Architecture reference only |
+
+## Newer and alternative candidates from an independent search
+
+Verified at the primary source unless marked. None has been run locally.
+
+| Candidate | Date | Mechanism and author-reported result | Fit |
+|---|---|---|---|
+| [Qwen-Audio-Agent](https://arxiv.org/abs/2609.25195) | 2026-09-21 | Frontend delegates via a `spawn_thinking` call; runtime separates speech interruption from task cancellation and completion from delivery. 91.0% task success versus 72.4% direct tools, 80.6% all-delegated (in-house, 134 cases) | Closest published design to expL; no code |
+| [Frontend-backend tool calls for full-duplex models](https://arxiv.org/abs/2609.19334) | 2026-09-16 | Delegation token plus streaming ASR to a text backend; 92–97% tool-call recall | Same split, model-internal |
+| [turn-1-mini](https://github.com/P99Lab/turn-1-mini) | Oct 2026 | 6.1M causal encoder with end-of-turn and interruption heads, 160 ms steps; dev-set interruption recall 0.986 at 0.041 FPR, 562 ms | CPU-plausible; license not stated; not playback-conditioned |
+| [VoxTurn](https://arxiv.org/abs/2610.21150) | 2026-10-15 | Speech LLM scores turn options in one pass; 11.5% English false cut-offs at a 300 ms budget | 0.8B, release link not found |
+| [Window likelihood for interruptions and backchannels](https://arxiv.org/abs/2610.35581) | 2026-10-26 | Training objective integrating over stop decisions | Training reference only |
+| [LocalVQE](https://github.com/localai-org/LocalVQE) | undated | Streaming AEC plus noise suppression with far-end reference; 203K-parameter hybrid at 18.6× real time on 4 Ryzen threads; Apache-2.0, GGUF weights | Echo cancellation slot for expJ live calls; double-talk unverified |
+| [Nemotron 3.5 ASR Streaming 0.6B](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b) | 2026-06-04 | Cache-aware FastConformer-RNNT, 80–1120 ms chunks; a community ONNX port claims 3.8× real time on CPU (unverified) | Cache-aware alternative to buffered Parakeet; weights are local |
+| [Stateful inference for streaming ASR](https://arxiv.org/abs/2608.22101) | 2026-08-22 | Carry recognizer state across turns; 15–21% lower utterance-onset WER | Cheap test on our turn starts |
+| [Compact on-device streaming ASR](https://arxiv.org/html/2604.14493v1) | 2026-04 (date from listing) | int4 Nemotron Speech, 8.20% streaming WER at 0.56 s, under 1 GB, faster than real time on CPU | Quantization route for the streaming slot |
+| [APEX-Voice](https://arxiv.org/abs/2609.34973) | 2026-09-28 | 120 stateful voice workflows; no agent above 25% Pass@1 | Benchmark reference |
+
+The search found no assistant-playback-conditioned turn detector beyond the Pipecat backchannel model's timing inputs, and nothing new in Oct–Nov for small incrementally decoded TTS.
