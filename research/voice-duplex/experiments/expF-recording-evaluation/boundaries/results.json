@@ -1,0 +1,134 @@
+[
+  {
+    "detector": "energy_segments",
+    "silence_ms": 360,
+    "gap_ms": 200,
+    "premature_cuts": 0,
+    "missed_boundaries": 3,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "energy_segments",
+    "silence_ms": 360,
+    "gap_ms": 600,
+    "premature_cuts": 4,
+    "missed_boundaries": 0,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "energy_segments",
+    "silence_ms": 360,
+    "gap_ms": 1200,
+    "premature_cuts": 4,
+    "missed_boundaries": 0,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "energy_segments",
+    "silence_ms": 850,
+    "gap_ms": 200,
+    "premature_cuts": 0,
+    "missed_boundaries": 4,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "energy_segments",
+    "silence_ms": 850,
+    "gap_ms": 600,
+    "premature_cuts": 0,
+    "missed_boundaries": 4,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "energy_segments",
+    "silence_ms": 850,
+    "gap_ms": 1200,
+    "premature_cuts": 4,
+    "missed_boundaries": 0,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "silero_segments",
+    "silence_ms": 360,
+    "gap_ms": 200,
+    "premature_cuts": 0,
+    "missed_boundaries": 4,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "silero_segments",
+    "silence_ms": 360,
+    "gap_ms": 600,
+    "premature_cuts": 4,
+    "missed_boundaries": 0,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "silero_segments",
+    "silence_ms": 360,
+    "gap_ms": 1200,
+    "premature_cuts": 4,
+    "missed_boundaries": 0,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "silero_segments",
+    "silence_ms": 850,
+    "gap_ms": 200,
+    "premature_cuts": 0,
+    "missed_boundaries": 4,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "silero_segments",
+    "silence_ms": 850,
+    "gap_ms": 600,
+    "premature_cuts": 0,
+    "missed_boundaries": 4,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  },
+  {
+    "detector": "silero_segments",
+    "silence_ms": 850,
+    "gap_ms": 1200,
+    "premature_cuts": 4,
+    "missed_boundaries": 0,
+    "missed_phrases": 0,
+    "premature_opportunities": 4,
+    "boundary_opportunities": 4,
+    "phrases": 16
+  }
+]
