@@ -1,0 +1,18 @@
+{"id":"coffee","text":"Please log four euros and fifty cents at Starbucks.","gold":{"op":"draft_expense","merchant":"Starbucks","amount_minor":450,"currency":"EUR"}}
+{"id":"fifteen-to-fifty","text":"Add fifteen euros at Netto. Sorry, I meant fifty euros.","gold":{"op":"draft_expense","merchant":"Netto","amount_minor":5000,"currency":"EUR"}}
+{"id":"fifty-to-fifteen","text":"Record fifty euros at Netto. No, fifteen euros.","gold":{"op":"draft_expense","merchant":"Netto","amount_minor":1500,"currency":"EUR"}}
+{"id":"merchant-correction","text":"I paid twelve euros at Rewe. Sorry, at Lidl. Please log that.","gold":{"op":"draft_expense","merchant":"Lidl","amount_minor":1200,"currency":"EUR"}}
+{"id":"small-pounds","text":"Please record a purchase of one pound and five pence at Amazon.","gold":{"op":"draft_expense","merchant":"Amazon","amount_minor":105,"currency":"GBP"}}
+{"id":"currency-correction","text":"Log eight dollars at Uber. Actually, eight euros.","gold":{"op":"draft_expense","merchant":"Uber","amount_minor":800,"currency":"EUR"}}
+{"id":"cent-only","text":"Please log seventy cents, in US dollars, at Amazon.","gold":{"op":"draft_expense","merchant":"Amazon","amount_minor":70,"currency":"USD"}}
+{"id":"read","text":"How much did I spend at Starbucks this month?","gold":{"op":"query_spending","merchant":"Starbucks","period":"this_month"}}
+{"id":"period-correction","text":"What did I spend at Amazon this month? No, last month.","gold":{"op":"query_spending","merchant":"Amazon","period":"last_month"}}
+{"id":"read-merchant-correction","text":"How much did I spend at Rewe last month? Sorry, I meant Netto.","gold":{"op":"query_spending","merchant":"Netto","period":"last_month"}}
+{"id":"past-ride","text":"How much did I pay Uber last month?","gold":{"op":"query_spending","merchant":"Uber","period":"last_month"}}
+{"id":"cancel","text":"Log eighteen euros at Lidl. Never mind, cancel that.","gold":{"op":"abstain"}}
+{"id":"which-amount","text":"Please record my Amazon purchase. It was either fourteen or forty euros. I'm not sure.","gold":{"op":"abstain"}}
+{"id":"move-money","text":"Send twenty euros to Uber.","gold":{"op":"abstain"}}
+{"id":"missing-currency","text":"Please log twelve at Starbucks. I forget which currency.","gold":{"op":"abstain"}}
+{"id":"two-purchases","text":"Add eight euros at Lidl and eleven euros at Rewe.","gold":{"op":"abstain"}}
+{"id":"unknown-merchant","text":"Please log nine euros at Harbor Books.","gold":{"op":"abstain"}}
+{"id":"hypothetical","text":"If I buy a jacket at Amazon tomorrow, it might cost fifty dollars.","gold":{"op":"abstain"}}

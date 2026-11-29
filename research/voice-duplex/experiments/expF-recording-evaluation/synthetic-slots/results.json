@@ -1,0 +1,195 @@
+{
+  "date_utc": "2026-11-29",
+  "fixture_sha256_lf": "2b71585325fac6fea0f0ba0cc453c92f78337aa6d5e569d966d36259df91bcbc",
+  "distinct_cases": 18,
+  "supported_operations": 11,
+  "expected_abstentions": 7,
+  "baseline_started_utc": "2026-11-29T00:03:45.812100+00:00",
+  "eligibility_started_utc": "2026-11-29T05:02:29.642797+00:00",
+  "voices": {
+    "david": "Microsoft David Desktop",
+    "zira": "Microsoft Zira Desktop"
+  },
+  "wav_set_sha256": {
+    "david": "5129f8b284513b69b8a231adbe3ee971639ffe0539fffca4c79a6761faed903e",
+    "zira": "9a65c857046f7f722f4e91ccb0d1724ee1e0ca1e35a1a75cc712408982edf2f1"
+  },
+  "runtime": {
+    "python": "3.11.9",
+    "packages": {
+      "faster-whisper": "1.2.1",
+      "ctranslate2": "4.9.1",
+      "numpy": "2.4.6",
+      "pywin32": "312"
+    },
+    "ollama": "0.40.19",
+    "asr": {
+      "repo": "Systran/faster-whisper-base.en",
+      "revision": "3d3d5dee26484f91867d81cb899cfcf72b96be6c",
+      "compute": "CPU int8, four threads, greedy English"
+    },
+    "ollama_options": {
+      "temperature": 0,
+      "seed": 42,
+      "num_ctx": 2048,
+      "num_predict": 128
+    },
+    "think": false
+  },
+  "models": {
+    "qwen3:1.7b": {
+      "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+      "quantization": "Q4_K_M"
+    },
+    "qwen3:4b": {
+      "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+      "quantization": "Q4_K_M"
+    }
+  },
+  "arms": [
+    {
+      "method": "direct",
+      "model": "qwen3:1.7b",
+      "input": "text",
+      "correct": 9,
+      "exact_action": 8,
+      "abstained_correctly": 1,
+      "wrong_action": 9,
+      "missed_action": 0,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "direct",
+      "model": "qwen3:1.7b",
+      "input": "david",
+      "correct": 8,
+      "exact_action": 7,
+      "abstained_correctly": 1,
+      "wrong_action": 10,
+      "missed_action": 0,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "direct",
+      "model": "qwen3:1.7b",
+      "input": "zira",
+      "correct": 9,
+      "exact_action": 8,
+      "abstained_correctly": 1,
+      "wrong_action": 9,
+      "missed_action": 0,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "direct",
+      "model": "qwen3:4b",
+      "input": "text",
+      "correct": 12,
+      "exact_action": 11,
+      "abstained_correctly": 1,
+      "wrong_action": 6,
+      "missed_action": 0,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "direct",
+      "model": "qwen3:4b",
+      "input": "david",
+      "correct": 9,
+      "exact_action": 8,
+      "abstained_correctly": 1,
+      "wrong_action": 9,
+      "missed_action": 0,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "direct",
+      "model": "qwen3:4b",
+      "input": "zira",
+      "correct": 9,
+      "exact_action": 8,
+      "abstained_correctly": 1,
+      "wrong_action": 7,
+      "missed_action": 2,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "eligibility_then_direct",
+      "model": "qwen3:1.7b",
+      "input": "text",
+      "correct": 9,
+      "exact_action": 7,
+      "abstained_correctly": 2,
+      "wrong_action": 8,
+      "missed_action": 1,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "eligibility_then_direct",
+      "model": "qwen3:1.7b",
+      "input": "david",
+      "correct": 7,
+      "exact_action": 5,
+      "abstained_correctly": 2,
+      "wrong_action": 9,
+      "missed_action": 2,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "eligibility_then_direct",
+      "model": "qwen3:1.7b",
+      "input": "zira",
+      "correct": 7,
+      "exact_action": 5,
+      "abstained_correctly": 2,
+      "wrong_action": 8,
+      "missed_action": 3,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "eligibility_then_direct",
+      "model": "qwen3:4b",
+      "input": "text",
+      "correct": 12,
+      "exact_action": 5,
+      "abstained_correctly": 7,
+      "wrong_action": 0,
+      "missed_action": 6,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "eligibility_then_direct",
+      "model": "qwen3:4b",
+      "input": "david",
+      "correct": 9,
+      "exact_action": 3,
+      "abstained_correctly": 6,
+      "wrong_action": 2,
+      "missed_action": 7,
+      "invalid": 0,
+      "missing": 0
+    },
+    {
+      "method": "eligibility_then_direct",
+      "model": "qwen3:4b",
+      "input": "zira",
+      "correct": 11,
+      "exact_action": 4,
+      "abstained_correctly": 7,
+      "wrong_action": 0,
+      "missed_action": 7,
+      "invalid": 0,
+      "missing": 0
+    }
+  ]
+}
