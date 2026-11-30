@@ -1,0 +1,1345 @@
+{
+  "models": [],
+  "python": "3.11.9",
+  "speeds": [
+    0.8,
+    1.0,
+    1.5
+  ],
+  "sha256": {
+    "expN-session-dependencies/run.py": "644013932f46ac0ab734d8965916a44deb7263411438fd1b8ec89c841a5e90f1",
+    "expN-session-dependencies/backend.py": "58195ec38799af761551a4f4da12be2b26d846197a832ac2c6caf7bbebd9fc40",
+    "expN-session-dependencies/tapes.py": "698895fc1a92fcb8296640d1929e303a3ec04b35f61b1aed73067c229837ac06",
+    "expL-session-engine/engine.py": "5e28c5ced729f8e03701326ca1b16bc773da93a34a9a22d98aad5605aa1b5f7f",
+    "expL-session-engine/sim.py": "eeb1b335a403347589d7a083d0a1e37e3e97af0dad67647feaec7418ac2cff7b",
+    "expL-session-engine/protocol.py": "96463926ce16c773d616b9868bff9d357f601d13409a994f779c87c5ae354fae"
+  },
+  "summary": {
+    "serial_restart": {
+      "delivered": 30,
+      "failures": 0,
+      "p50_ms": 4703.333,
+      "p95_ms": 7506.667,
+      "reads": 81,
+      "worker_ms": 78441.0,
+      "attempts": 45,
+      "late_results": 12,
+      "fenced_results": 12,
+      "snapshot_resubmits": 3,
+      "barge_stops": 3,
+      "truncated": 2
+    },
+    "parallel_restart": {
+      "delivered": 30,
+      "failures": 0,
+      "p50_ms": 4382.5,
+      "p95_ms": 7506.667,
+      "reads": 81,
+      "worker_ms": 78441.0,
+      "attempts": 45,
+      "late_results": 11,
+      "fenced_results": 11,
+      "snapshot_resubmits": 3,
+      "barge_stops": 3,
+      "truncated": 2
+    },
+    "flat_reuse": {
+      "delivered": 30,
+      "failures": 0,
+      "p50_ms": 4099.167,
+      "p95_ms": 7506.667,
+      "reads": 75,
+      "worker_ms": 74151.0,
+      "attempts": 45,
+      "late_results": 11,
+      "fenced_results": 11,
+      "snapshot_resubmits": 3,
+      "barge_stops": 3,
+      "truncated": 2
+    },
+    "graph_reuse": {
+      "delivered": 30,
+      "failures": 0,
+      "p50_ms": 4099.167,
+      "p95_ms": 7506.667,
+      "reads": 75,
+      "worker_ms": 74151.0,
+      "attempts": 45,
+      "late_results": 11,
+      "fenced_results": 11,
+      "snapshot_resubmits": 3,
+      "barge_stops": 3,
+      "truncated": 2
+    }
+  },
+  "cases": {
+    "stable_join": {
+      "0.8": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 2373.333,
+            "food": 5436.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3440.0,
+            "rent": 4816.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3440.0,
+            "rent": 4816.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3440.0,
+            "rent": 4816.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.0": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 2553.333,
+            "food": 5616.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3670.0,
+            "rent": 5046.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3670.0,
+            "rent": 5046.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3670.0,
+            "rent": 5046.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.5": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 3003.333,
+            "food": 6066.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 4245.0,
+            "rent": 5621.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 4245.0,
+            "rent": 5621.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 4245.0,
+            "rent": 5621.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      }
+    },
+    "same_input_in_flight": {
+      "0.8": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 2373.333,
+            "food": 4776.667
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 3360.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 2373.333,
+            "food": 4776.667
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 3360.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 2373.333,
+            "food": 4776.667
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2840.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 2373.333,
+            "food": 4776.667
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2840.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.0": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 2553.333,
+            "food": 4956.667
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 4200.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 2553.333,
+            "food": 4956.667
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 4200.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 2553.333,
+            "food": 4956.667
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3550.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 2553.333,
+            "food": 4956.667
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3550.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.5": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 3003.333,
+            "food": 5406.667
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 6300.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 3003.333,
+            "food": 5406.667
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 6300.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 3003.333,
+            "food": 5406.667
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5325.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 3003.333,
+            "food": 5406.667
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5325.0,
+          "attempts": 3,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      }
+    },
+    "completed_input_retained": {
+      "0.8": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 4344.0
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 3264.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3200.0
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 3264.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3200.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2744.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3200.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2744.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.0": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 4800.0
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 4080.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3520.0
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 4080.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3370.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3430.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3370.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3430.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.5": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 5940.0
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 6120.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 4520.0
+          },
+          "failures": [],
+          "reads": 5,
+          "worker_ms": 6120.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3795.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5145.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3795.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5145.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      }
+    },
+    "ledger_invalidates_both": {
+      "0.8": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 4533.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2880.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3493.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2880.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3493.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2880.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3493.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 2880.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.0": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 5253.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3600.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3953.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3600.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3953.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3600.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3953.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3600.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.5": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 7053.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5400.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 5103.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5400.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 5103.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5400.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 5103.333
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5400.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 1,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      }
+    },
+    "no_shared_inputs": {
+      "0.8": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 3968.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3032.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3414.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3032.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3414.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3032.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3414.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3032.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.0": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 4330.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3790.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 3750.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3790.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 3750.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3790.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 3750.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 3790.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.5": {
+        "serial_restart": {
+          "latencies_ms": {
+            "food": 5235.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5685.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "food": 4590.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5685.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "food": 4590.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5685.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "food": 4590.0
+          },
+          "failures": [],
+          "reads": 4,
+          "worker_ms": 5685.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      }
+    },
+    "cancellation_during_join": {
+      "0.8": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.0": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      },
+      "1.5": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 3873.333
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 1,
+          "fenced_results": 1,
+          "snapshot_resubmits": 0,
+          "barge_stops": 0,
+          "truncated": 0
+        }
+      }
+    },
+    "floor_take_during_delivery": {
+      "0.8": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2160.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        }
+      },
+      "1.0": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 2700.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 1
+        }
+      },
+      "1.5": {
+        "serial_restart": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 0
+        },
+        "parallel_restart": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 0
+        },
+        "flat_reuse": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 0
+        },
+        "graph_reuse": {
+          "latencies_ms": {
+            "rent": 4703.333,
+            "food": 7506.667
+          },
+          "failures": [],
+          "reads": 3,
+          "worker_ms": 4050.0,
+          "attempts": 2,
+          "late_results": 0,
+          "fenced_results": 0,
+          "snapshot_resubmits": 0,
+          "barge_stops": 1,
+          "truncated": 0
+        }
+      }
+    }
+  }
+}
