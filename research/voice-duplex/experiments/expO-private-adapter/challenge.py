@@ -111,8 +111,9 @@ def evaluate(run):
                for condition in ("clean", "echo")}
     output = dict(fixture_sha256=fixture_hash.hexdigest(), scorer_sha256=digest(Path(__file__)),
                   weights_sha256=fit["weights"], summary=summary, rows=rows)
-    (folder / ("challenge-" + uuid4().hex + ".json")).write_text(json.dumps(output, indent=2), encoding="utf-8")
-    print(json.dumps(summary, indent=2))
+    report = folder / ("challenge-" + uuid4().hex + ".json")
+    report.write_text(json.dumps(output, indent=2), encoding="utf-8")
+    print(json.dumps(dict(report=report.name, summary=summary), indent=2))
 
 
 if __name__ == "__main__":
