@@ -1,6 +1,6 @@
 # Working in Moneo Voice Lab
 
-The [project plan](plan.md) sets the research direction. Start from a failure a caller experiences, find the latest relevant experiment in the [log](research/voice-duplex/LOG.md), and check open PRs for evidence or work worth reusing.
+The [project plan](plan.md) sets the research direction. Parallel sessions each take one workstream from [WORKSTREAMS.md](research/voice-duplex/WORKSTREAMS.md) and follow its rules. Start from a failure a caller experiences, find the latest relevant experiment in the [log](research/voice-duplex/LOG.md), and check open PRs for evidence or work worth reusing.
 
 - Trace the bottleneck through the actual implementation. Identify the representation, state, decoding step or data decision that a change would affect. Compare it with the incumbent and a credible alternative, including a simple control where informative.
 - Freeze splits, the success criterion and scoring before opening a holdout. Keep contributors and related scenario families together. Record the model revision, data and code fingerprints, runtime settings, hardware, reproduction command and failures. Distinguish a synthetic probe, a timed software replay, a device capture and a human evaluation in the report.
