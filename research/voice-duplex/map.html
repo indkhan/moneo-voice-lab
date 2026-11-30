@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moneo Voice Lab Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; two diagrams, then workstream rows with a state chip and a next task. */
+:root {
+  --bg: #f6f7f5; --surface: #ffffff; --fg: #1d2421; --muted: #5d6a64; --line: #dfe4e1;
+  --accent: #1f6f5c; --run: #b26a00; --ready: #1f6f5c; --wait: #6b5ca5; --later: #7b8580;
+  --sans: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121614; --surface: #1a201d; --fg: #e4ebe7; --muted: #9aa8a1; --line: #2c3531;
+  --accent: #5cc0a3; --run: #e7a64a; --ready: #5cc0a3; --wait: #a99be0; --later: #8d9893; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a201d; --fg: #e4ebe7; --muted: #9aa8a1; --line: #2c3531;
+  --accent: #5cc0a3; --run: #e7a64a; --ready: #5cc0a3; --wait: #a99be0; --later: #8d9893; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1 { font-size: 1.75rem; margin: 0; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 1.1rem; margin: 0 0 10px; font-weight: 600; }
+.lede { color: var(--muted); max-width: 68ch; margin: 6px 0 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; min-width: 0; }
+.diagram { overflow-x: auto; }
+.rows { display: grid; gap: 0; }
+.row { display: grid; grid-template-columns: 56px 1fr; gap: 4px 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.id { font-family: var(--mono); font-weight: 500; color: var(--accent); }
+.name { font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; }
+.chip.run { color: var(--run); } .chip.ready { color: var(--ready); } .chip.wait { color: var(--wait); } .chip.later { color: var(--later); }
+.detail { grid-column: 2; color: var(--muted); min-width: 0; }
+.detail b { color: var(--fg); font-weight: 500; }
+code { font-family: var(--mono); font-size: 13px; }
+ul.rules { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.running { display: grid; gap: 4px; font-family: var(--mono); font-size: 13px; }
+@media (max-width: 520px) { .row { grid-template-columns: 1fr; } .detail { grid-column: 1; } }
+
+body { margin: 0; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>Moneo Voice Lab Map</h1>
+    <p class="lede">What each part of the engine is for, which part is being worked on, and what a new session can pick up without stepping on another. Sessions read the same map as text in <code>WORKSTREAMS.md</code> beside this file. Update both when a workstream changes.</p>
+  </header>
+
+  <section class="panel">
+    <h2>How a call flows through the engine</h2>
+    <div class="diagram"><pre class="mermaid">
+flowchart LR
+  mic([Microphone]) --> fe[Audio front end<br/>echo, isolation]
+  fe --> listen[Listening<br/>W1 recognition · W2 turn taking]
+  listen --> fg[Foreground controller<br/>W3]
+  fg <--> sm[Session manager<br/>W3]
+  sm <--> be[(Backend<br/>any LLM or simulator)]
+  fg --> out[Speech output<br/>W4]
+  out --> spk([Speaker])
+  out -. clean output channel .-> listen
+    </pre></div>
+  </section>
+
+  <section class="panel">
+    <h2>Which work depends on which</h2>
+    <div class="diagram"><pre class="mermaid">
+flowchart TB
+  W6[W6 Data and references] --> W1[W1 Recognition]
+  W6 --> W2[W2 Turn taking and barge-in]
+  W2 --> LIVE[Live call on the laptop]
+  W1 --> LIVE
+  W4[W4 Speech output] --> LIVE
+  W3[W3 Engine and sessions] --> LIVE
+  LIVE --> W5[W5 Whole-call comparison]
+  W2 --> W7[W7 Shrink and speed up]
+    </pre></div>
+  </section>
+
+  <section class="panel">
+    <h2>Workstreams</h2>
+    <div class="rows">
+      <div class="row"><span class="id">W2</span><span class="name">Turn taking, barge-in, echo <span class="chip run">running</span></span>
+        <div class="detail"><b>Now:</b> RightNow controller fine-tune on the laptop GPU, detached, about 2.5 h. <b>Next:</b> barge-in inside the live call with real loopback echo, and a "has the caller finished?" judge on streaming text.</div></div>
+      <div class="row"><span class="id">W3</span><span class="name">Engine and sessions <span class="chip ready">ready</span></span>
+        <div class="detail"><b>Next:</b> merge results that finish close together into one reply, route short tasks to the foreground and long ones to the backend, and route a backend's question back to its task. Synthetic only, no GPU.</div></div>
+      <div class="row"><span class="id">W4</span><span class="name">Speech output <span class="chip ready">ready</span></span>
+        <div class="detail"><b>Next:</b> Phonon against the Windows voice on the cents ledger, interrupting halfway through an amount.</div></div>
+      <div class="row"><span class="id">W6</span><span class="name">Data and references <span class="chip ready">ready</span></span>
+        <div class="detail"><b>Next:</b> verify train and dev transcripts in the review tool, and label the Part 3 "talking over the assistant" clips as a real overlap test set.</div></div>
+      <div class="row"><span class="id">W1</span><span class="name">Recognition <span class="chip ready">ready</span></span>
+        <div class="detail"><b>Next:</b> time to the first stable correct amount on the dev contributor; private adapter against Nemotron streaming.</div></div>
+      <div class="row"><span class="id">W5</span><span class="name">Whole-call comparison <span class="chip wait">waits on live call</span></span>
+        <div class="detail"><b>Next:</b> hosted runs with GPT-Realtime and Gemini Live once API keys are set; check whether FDB-v3 can be used.</div></div>
+      <div class="row"><span class="id">W7</span><span class="name">Shrink and speed up <span class="chip later">later</span></span>
+        <div class="detail"><b>Next:</b> distil or prune the chosen controller and measure CPU load with the full call running.</div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Rules for parallel sessions</h2>
+    <ul class="rules">
+      <li>One session per workstream. Work on <code>main</code>, pull before starting and before each push, small commits.</li>
+      <li>Only one session edits the live call (expJ) at a time.</li>
+      <li>The GPU is shared: check the expP status file and <code>nvidia-smi</code> before GPU work.</li>
+      <li>Private audio, transcripts and weights stay under <code>audio/</code>. Only totals go into the repository.</li>
+      <li>Long runs start through a detached launcher, so they keep going after a session ends.</li>
+    </ul>
+  </section>
+
+  <section class="panel">
+    <h2>Running now</h2>
+    <div class="running">
+      <span>expP run 20261130T202415Z · render → frozen → head 20 min → full 75 min → SAPI probe</span>
+      <span>status: audio/experiments/expP/logs/status.json</span>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>mermaid.initialize({ startOnLoad: true, theme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral" });</script>
+</body>
+</html>

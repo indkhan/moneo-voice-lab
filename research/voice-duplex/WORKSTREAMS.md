@@ -1,6 +1,6 @@
 # Workstreams
 
-This map lets several sessions work in parallel without colliding. Pick one workstream, read its entry points and the latest LOG entries it names, and do its next task. Update this file when a workstream's status or next task changes. [plan.md](../../plan.md) sets the direction. The [LOG](LOG.md) holds the evidence.
+[map.html](map.html) shows the same map with diagrams for people. This map lets several sessions work in parallel without colliding. Pick one workstream, read its entry points and the latest LOG entries it names, and do its next task. Update this file when a workstream's status or next task changes. [plan.md](../../plan.md) sets the direction. The [LOG](LOG.md) holds the evidence.
 
 ## How the engine fits together
 
