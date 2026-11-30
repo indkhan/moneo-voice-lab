@@ -607,3 +607,21 @@ Next:
 3. Add Qwen-Audio-3.1-Live to the hosted comparison when API access exists.
 
 These findings have not been independently re-checked.
+
+## 35. What the Qwen-Audio-3.1-Live literature teaches (2026-11-30)
+
+No paper exists for Qwen-Audio-3.1-Live itself. Press coverage describes user audio and speak/continue/silence states advancing in turns on one timeline. It reports FDB-v3 pass@1 58.0, Tool F1 92.1 and 0.969 continuation through backchannels, and gives no sizes. [Dataconomy](https://dataconomy.com/2026/11/30/qianwen-launches-qwen-audio-31-live-full-duplex-voice-model/). Three primary sources were read at the HTML level.
+
+- **Qwen-Audio-Agent** (Alibaba, 2026-09-21) describes the harness, not the model. [arXiv 2609.25195](https://arxiv.org/abs/2609.25195) · [code](https://github.com/QwenAudio/qwen-audio-agent)
+  - It confirms decisions expL already made (LOG 31): interrupting speech never cancels a task, delivery is scheduled separately from completion, results are held while the user speaks, and execution and delivery records are separate.
+  - **New: a collection window.** Results finishing within one window are merged into a single spoken reply. LOG 31 found acknowledgement airtime dominates time to the answer, so test this against per-task delivery.
+  - **New: mixed routing.** On their 134-case cockpit benchmark, short tasks ran in the frontend and multi-step tasks went to the backend. That reached 91.0% task success, against 72.4% all-direct and 80.6% all-delegated. Mean execution time was 4.7 s, against 6.5 s and 6.8 s.
+  - **New: linked questions.** A backend's question to the user stays linked to its task ID, so the answer reaches the right task. expL has no such path yet.
+- **Frontend-backend tool calls** (NVIDIA, 2609.19334) uses a 9B duplex frontend with Qwen backends (7B–235B). [arXiv](https://arxiv.org/abs/2609.19334)
+  - The frontend emits a delegation token and a short filler, then repeats the backend's text verbatim ("prefill-and-repeat"). It recalls 92–97% of tool calls.
+  - Adding tools made pause handling worse, raising FDB-v1 pause TOR from 53.2 to 68.2. On FDB-v3 it interrupted the user 51% of the time, against 14.2% for GPT-realtime-mini.
+- **Context Spanning** (Mindlogic, 2609.33443) is a fine-tuned PersonaPlex-7B. [arXiv](https://arxiv.org/abs/2609.33443) · [code](https://github.com/mindlogic-ai/ContextSpanning)
+  - The frontend speaks a lead that needs no data, then a body grounded in the injected backend text. Injection cost 22–51 ms. Numbers are spelled out in words before tokenization.
+  - Its FDB-v3 interruption rate was 73.7% and its filler rate 96%. GPT-Realtime scored 13.5% and 16.9%.
+
+**Reading.** Native duplex models now match our split of foreground, background and delivery. Their shared weak point is real-speech disfluency: on FDB-v3 they interrupt the caller and fill pauses 51–74% of the time. That is the failure our backchannel and turn-end work targets, so the RightNow controller fine-tune and the semantic turn-end judge stay first. FDB-v3 (100 real recordings with disfluency and tool use, [arXiv 2604.04847](https://arxiv.org/abs/2604.04847)) is a candidate external test once its license and data have been checked. These sources were read through extracted HTML, and Context Spanning's QA table was garbled. No result here is a local reproduction.
