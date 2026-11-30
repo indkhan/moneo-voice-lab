@@ -34,7 +34,21 @@ The read tools accept October or November for groceries and transport, and check
 
 Replace the example device indices with the ones from your machine. Software replay requires no audio devices. It generates microphone fixtures with David, feeds 20 ms PCM blocks at real-time pace through the same call code as live mode, and collects Zira's synthesized output. The transport question starts after 500 ms of grocery reply output. The replay checks both fixture totals, the write refusal, completion of the replacement reply and refusal, and zero grocery reply blocks after the cut. Hardware replay injects the same user PCM on the real duplex callback and plays the real replies. It uses the microphone and WASAPI output loopback only to look for the emitted reply waveforms. The waveform comparison does not save a recording.
 
-The detector confirms speech after three consecutive voiced blocks and endpoints after 18 quiet blocks (360 ms). On confirmed interruption, the callback clears unread speech and discards the pending reply. Recognition or synthesis already in progress may finish in the worker. The discarded output cannot enter the playback buffer. STT runs at the endpoint and SAPI buffers a complete utterance before playback. This experiment does not implement acoustic echo cancellation.
+The detector confirms speech after three consecutive voiced blocks and endpoints after 18 quiet blocks (360 ms). On confirmed interruption, the callback clears unread speech and discards the pending reply. Recognition or synthesis already in progress may finish in the worker. The discarded output cannot enter the playback buffer. Whisper begins recognition at the endpoint. Both recognizers dispatch a reply after final recognition, and SAPI buffers a complete utterance before playback. This experiment does not implement acoustic echo cancellation.
+
+## Nemotron 3.5 Streaming
+
+The optional `--asr nemotron` selects the same local Nemotron 3.5 ASR Streaming 0.6B Q8_0 GGUF and transcribe.cpp 0.4.2 runtime as the [expM streaming comparison](../expM-model-candidates/streaming-asr/README.md). Install the optional wheel into the expJ environment. The default path follows the expM model cache layout. To use another cache location, pass the local GGUF path with `--model`.
+
+```powershell
+uv pip install "$env:USERPROFILE/moneo-voice-tests/tools/transcribe_cpp-0.4.2-py3-none-any.whl"
+.\.venv\Scripts\python.exe live_call.py live --asr nemotron
+foreach ($asr in 'whisper','nemotron') {
+    .\.venv\Scripts\python.exe live_call.py replay --asr $asr --audit-amounts --interrupt-after-ms 4980
+}
+```
+
+After confirmed voice onset, the frame callback queues 160 ms chunks for one worker. The worker keeps one native stream for the current turn and feeds speech while input is arriving. The callback holds back provisional endpoint silence so both decoders receive the same trimmed PCM. At the endpoint, Nemotron flushes any remaining audio and uses the model's final full hypothesis. Only final text reaches the finance router. Overlong turns and active streams at shutdown are cancelled. With Nemotron, `stt_ms` measures native session setup, audio conversion and feeds, and finalization, with time spent waiting for audio excluded.
 
 ## What was exercised
 

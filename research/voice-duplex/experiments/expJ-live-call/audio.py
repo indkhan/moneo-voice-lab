@@ -1,6 +1,7 @@
 """Offline speech engines and a Windows WASAPI duplex transport."""
 
 from contextlib import ExitStack
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
@@ -27,6 +28,43 @@ def recognizer(model, download):
         return " ".join(segment.text.strip() for segment in segments).strip()
 
     return transcribe
+
+
+class NemotronRecognizer:
+    def __init__(self, path):
+        try:
+            import transcribe_cpp as tc
+        except ImportError as error:
+            raise RuntimeError("Install the transcribe_cpp 0.4.2 wheel for --asr nemotron.") from error
+        if not Path(path).is_file():
+            raise RuntimeError(f"Nemotron GGUF missing at {path}. Supply its local path with --model.")
+        self.runtime = tc
+        self.model = tc.Model(str(path), backend="cpu")
+
+    def close(self):
+        self.model.close()
+
+    def __call__(self, chunks, cancelled):
+        start = perf_counter()
+        compute = 0.0
+        with self.model.session(n_threads=4) as session:
+            try:
+                stream = session.stream(language="en")
+            except self.runtime.UnsupportedRequest:
+                stream = session.stream(language=None)
+            with stream:
+                compute += perf_counter() - start
+                for pcm in chunks:
+                    start = perf_counter()
+                    stream.feed(np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768)
+                    compute += perf_counter() - start
+                if cancelled.is_set():
+                    return "", round(compute * 1_000, 1)
+                start = perf_counter()
+                stream.finalize()
+                transcript = stream.text().full.strip()
+                compute += perf_counter() - start
+        return transcript, round(compute * 1_000, 1)
 
 
 def speak(text, voice_name="Microsoft Zira Desktop"):

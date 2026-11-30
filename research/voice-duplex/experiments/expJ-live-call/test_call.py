@@ -4,7 +4,7 @@ from threading import Event
 import numpy as np
 
 from amount_audit import GAP_FRAMES, read_total, speech_windows
-from call import Call, END_FRAMES, FRAME, MAX_FRAMES, SILENCE, START_FRAMES, finance_answer
+from call import Call, END_FRAMES, FRAME, MAX_FRAMES, SILENCE, START_FRAMES, STREAM_FRAMES, finance_answer
 from replay import match_capture
 
 
@@ -113,6 +113,66 @@ class CallTests(unittest.TestCase):
             self.run_frame(call)
         self.assertIsNone(call.pending)
         self.assertEqual([e["event"] for e in call.drain_events()], ["speech_start", "utterance_too_long"])
+
+    def test_stream_makes_progress_before_endpoint_and_matches_batch_pcm(self):
+        batch, streamed = [], []
+        first_chunk = Event()
+
+        def stream(chunks, _):
+            for chunk in chunks:
+                streamed.append(chunk)
+                first_chunk.set()
+            return GROCERIES, 0
+
+        def recognize(pcm):
+            batch.append(pcm)
+            return GROCERIES
+
+        streaming = Call(None, lambda _: VOICE, stream_recognize=stream)
+        incumbent = Call(recognize, lambda _: VOICE)
+        self.addCleanup(streaming.close)
+        self.addCleanup(incumbent.close)
+        frames = [SILENCE] * 5 + [VOICE] * 8 + [SILENCE] * 10 + [VOICE] * 8
+        for frame in frames:
+            self.run_frame(streaming, frame)
+            self.run_frame(incumbent, frame)
+        self.assertTrue(first_chunk.wait(timeout=2))
+        self.assertEqual(len(streamed[0]), STREAM_FRAMES * len(SILENCE))
+        self.end_utterance(streaming).result(timeout=2)
+        self.end_utterance(incumbent).result(timeout=2)
+        self.assertEqual(b"".join(streamed), batch[0])
+
+    def test_overlong_and_closed_streams_cancel_without_a_reply(self):
+        ended = []
+        started = Event()
+
+        def stream(chunks, cancelled):
+            started.set()
+            list(chunks)
+            ended.append(cancelled.is_set())
+            return GROCERIES, 0
+
+        def synthesize(_):
+            self.fail("Discarded stream synthesized a reply")
+
+        call = Call(None, synthesize, stream_recognize=stream)
+        try:
+            for _ in range(START_FRAMES):
+                self.run_frame(call, VOICE)
+            self.assertTrue(started.wait(timeout=2))
+            overlong = call.stream_job[1]
+            for _ in range(MAX_FRAMES):
+                self.run_frame(call, VOICE)
+            self.assertIsNone(overlong.result(timeout=2))
+            for _ in range(END_FRAMES):
+                self.run_frame(call)
+            started.clear()
+            for _ in range(START_FRAMES):
+                self.run_frame(call, VOICE)
+            self.assertTrue(started.wait(timeout=2))
+        finally:
+            call.close()
+        self.assertEqual(ended, [True, True])
 
 
 class CaptureTests(unittest.TestCase):

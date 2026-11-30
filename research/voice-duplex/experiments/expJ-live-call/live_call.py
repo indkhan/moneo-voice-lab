@@ -3,12 +3,16 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 from time import perf_counter, sleep
 
 from amount_audit import audit_amounts
-from audio import Wasapi, list_devices, recognizer, speak
+from audio import NemotronRecognizer, Wasapi, list_devices, recognizer, speak
 from call import Call, FRAME_MS, PHRASINGS
 from replay import Replay, measure, pace
+
+NEMOTRON_NAME = "nemotron-3.5-asr-streaming-0.6b"
+NEMOTRON_PATH = Path.home() / "moneo-voice-tests" / "models" / NEMOTRON_NAME / f"{NEMOTRON_NAME}-Q8_0.gguf"
 
 
 def log(event):
@@ -93,13 +97,15 @@ def main():
     replay.add_argument("--audit-model", default="small.en", help="offline output recognizer name or local path")
     replay.add_argument("--interrupt-after-ms", type=int, default=500, help="grocery output before fixture interruption")
     for mode in (live, replay):
+        mode.add_argument("--asr", choices=("whisper", "nemotron"), default="whisper",
+                          help="endpoint Whisper or streaming Nemotron 3.5")
         mode.add_argument("--resampler", choices=("fir", "linear"), default="linear",
                           help="16/48 kHz conversion: stateful FIR or the original linear/box path")
         mode.add_argument("--phrasing", choices=PHRASINGS, default="context-first", help="order of figure and context")
         mode.add_argument("--input-device", type=int, help="WASAPI input index")
         mode.add_argument("--output-device", type=int, help="WASAPI output index")
-        mode.add_argument("--model", default="tiny.en", help="faster-whisper model name or local path")
-        mode.add_argument("--download-model", action="store_true", help="allow a model download on startup")
+        mode.add_argument("--model", help="Whisper model name/path or local Nemotron GGUF path")
+        mode.add_argument("--download-model", action="store_true", help="allow Whisper model downloads on startup")
         mode.add_argument("--threshold", type=float, default=0.009, help="voice RMS threshold, 0 to 1")
     args = parser.parse_args()
     if args.mode == "devices":
@@ -115,8 +121,14 @@ def main():
         parser.error(f"--interrupt-after-ms must be a positive multiple of {FRAME_MS}")
 
     call = None
+    stream_recognize = None
     try:
-        call = Call(recognizer(args.model, args.download_model), speak, args.threshold, args.phrasing)
+        recognize = None
+        if args.asr == "nemotron":
+            stream_recognize = NemotronRecognizer(args.model or NEMOTRON_PATH)
+        else:
+            recognize = recognizer(args.model or "tiny.en", args.download_model)
+        call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize)
         if args.mode == "live":
             hardware(call, args)
         else:
@@ -129,6 +141,8 @@ def main():
     finally:
         if call:
             call.close()
+        if stream_recognize is not None:
+            stream_recognize.close()
     return 0
 
 

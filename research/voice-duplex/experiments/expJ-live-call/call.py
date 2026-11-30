@@ -18,6 +18,8 @@ SILENCE = bytes(FRAME * 2)
 START_FRAMES = 3
 END_FRAMES = 18
 MAX_FRAMES = 8_000 // FRAME_MS
+STREAM_FRAMES = 160 // FRAME_MS
+RETAIN_QUIET_FRAMES = 4
 
 TRANSACTIONS = (
     ("November", "groceries", 2_310),
@@ -95,7 +97,7 @@ class Reply:
 class Call:
     """Own audio state on the frame thread. One worker owns recognition and synthesis."""
 
-    def __init__(self, recognize, synthesize, threshold=0.009, phrasing="context-first"):
+    def __init__(self, recognize, synthesize, threshold=0.009, phrasing="context-first", *, stream_recognize=None):
         self.phrasing = phrasing
         self.recognize = recognize
         self.synthesize = synthesize
@@ -108,6 +110,10 @@ class Call:
         self.offset = 0
         self.pre_roll = deque(maxlen=6)
         self.utterance = None
+        self.stream_recognize = stream_recognize
+        self.stream_queue = None
+        self.stream_job = None
+        self.stream_sent = 0
         self.overlong = False
         self.streak = 0
         self.quiet = 0
@@ -115,6 +121,8 @@ class Call:
         self.onset = None
 
     def close(self):
+        if self.stream_queue is not None:
+            self.discard_stream()
         if self.pending is not None:
             self.pending[0].set()
         self.worker.shutdown(wait=True, cancel_futures=True)
@@ -134,12 +142,46 @@ class Call:
         start = perf_counter()
         transcript = self.recognize(pcm)
         stt_ms = round((perf_counter() - start) * 1_000, 1)
+        return self.speak_reply(transcript, stt_ms, cancelled)
+
+    def make_stream_reply(self, chunks, cancelled):
+        def queued_audio():
+            while (chunk := chunks.get()) is not None:
+                if cancelled.is_set():
+                    return
+                yield chunk
+
+        transcript, compute_ms = self.stream_recognize(queued_audio(), cancelled)
+        return self.speak_reply(transcript, compute_ms, cancelled)
+
+    def speak_reply(self, transcript, stt_ms, cancelled):
         if cancelled.is_set() or not transcript:
             return None
         answer = finance_answer(transcript, self.phrasing)
         start = perf_counter()
         output = self.synthesize(answer["speech"])
         return Reply(transcript, answer, output, stt_ms, round((perf_counter() - start) * 1_000, 1))
+
+    def feed_stream(self, stop, *, last=False):
+        # Hold back provisional tail silence so both decoders see identical PCM.
+        while self.stream_sent < stop:
+            end = min(self.stream_sent + STREAM_FRAMES, stop)
+            if not last and end - self.stream_sent < STREAM_FRAMES:
+                break
+            self.stream_queue.put(b"".join(self.utterance[self.stream_sent : end]))
+            self.stream_sent = end
+
+    def finish_stream(self):
+        self.stream_queue.put(None)
+        self.stream_queue = None
+        job, self.stream_job = self.stream_job, None
+        return job
+
+    def discard_stream(self):
+        cancelled, future = self.stream_job
+        cancelled.set()
+        self.finish_stream()
+        future.cancel()
 
     def listen(self, pcm, at):
         active = voiced(pcm, self.threshold)
@@ -157,15 +199,25 @@ class Call:
         if self.utterance is not None:
             self.utterance.append(pcm)
             if self.quiet >= END_FRAMES:
-                audio = b"".join(self.utterance[: -(END_FRAMES - 4)])
-                cancelled = Event()
-                self.pending = (cancelled, self.worker.submit(self.make_reply, audio, cancelled))
+                stop = len(self.utterance) - (END_FRAMES - RETAIN_QUIET_FRAMES)
+                if self.stream_queue is None:
+                    audio = b"".join(self.utterance[:stop])
+                    cancelled = Event()
+                    self.pending = (cancelled, self.worker.submit(self.make_reply, audio, cancelled))
+                else:
+                    self.feed_stream(stop, last=True)
+                    self.pending = self.finish_stream()
                 self.utterance = None
                 self.emit("endpoint", at, last_voiced_at=self.last_voice)
             elif len(self.utterance) >= MAX_FRAMES:
+                if self.stream_queue is not None:
+                    self.discard_stream()
                 self.utterance = None
                 self.overlong = True
                 self.emit("utterance_too_long", at)
+            elif self.stream_queue is not None:
+                stop = len(self.utterance) - max(0, self.quiet - RETAIN_QUIET_FRAMES)
+                self.feed_stream(stop)
             return
 
         self.pre_roll.append(pcm)
@@ -193,6 +245,12 @@ class Call:
         self.utterance = list(self.pre_roll)
         self.pre_roll.clear()
         self.streak = 0
+        if self.stream_recognize is not None:
+            self.stream_queue = SimpleQueue()
+            cancelled = Event()
+            future = self.worker.submit(self.make_stream_reply, self.stream_queue, cancelled)
+            self.stream_job = (cancelled, future)
+            self.stream_sent = 0
 
     def step(self, pcm, at):
         """Accept a fixed frame and render the next frame on the same tick."""
