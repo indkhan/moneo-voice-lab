@@ -2,6 +2,13 @@
 
 Use the [lab plan](../../plan.md) for research decisions and the [experiment index](experiments/README.md) for runnable work. The [log](LOG.md) records dated measurements. The Moneo implementation map and original work packages below came from the first modular prototype.
 
+## Two repositories
+
+- **This lab repo** (`moneo-voice-lab`) holds the research: `LOG.md`, this roadmap, the experiment scripts, fixtures and result totals. It was imported from Moneo branch `t3/research-self-hosted-voice` at commit `7911afae`.
+- **Moneo** (`indkhan/Moneo`) holds the product code the experiments call: `lib/ai/voice-*.ts`, `app/api/chat/route.ts`, the finance tools and the QA backend. TypeScript scripts here import it through the `@/` path alias, so run them from a Moneo checkout with this experiment tree copied or linked to `research/voice-duplex/experiments/` (see "How to run things").
+- Python experiments run on their own: `pip install -r requirements.txt` (install only what the experiment needs). Experiment B writes its generated data to `MONEO_VOICE_SCRATCH` (default `~/moneo-voice-scratch`).
+- Recordings, transcripts and model files never enter either repo; `.gitignore` blocks the usual audio, hypothesis and model file types.
+
 ## Goal
 
 A standalone, backend-agnostic, full-duplex voice engine. A lightweight foreground engine holds ordinary conversation itself and delegates reasoning, tools and investigation to any backend through a generic interface (see the [plan](../../plan.md#architecture)). Personal finance is the first test domain. MoneoChat is one possible backend; the engine does not depend on it, and the Moneo prototype notes below are history.
@@ -29,7 +36,7 @@ It has to work for **any speaker, not just the first one**: other accents, other
 | "Add" draft with corrections, becomes a tap-to-save card | built for one-off spending and income with a known shop or category | `voice-draft.ts`; LOG 14, 15 |
 | Real recordings (one speaker: 18 free requests, 30 read sentences, 12 more free) | code handles 6 + 13 + 0 right with a good transcript, 0 wrong after the fixes in LOG 16 | LOG 13, 14, 16 |
 | Generated test sets (500 cases) | 99%, but they were too clean: 0 of 18 on first contact with real speech | LOG 8, 13 |
-| Speech-to-text on real voice | against the true reading text: Whistle 24% of words wrong, Whisper base.en 12% (working choice), large-v3-turbo 7.5% | LOG 13, 16 |
+| Speech-to-text on real voice | against the true reading text: Whistle 24% of words wrong, Whisper base.en 12% (working choice, the only wrong card), Qwen3-ASR 0.6B with the owner's names as hints 9.9% and 12 of 17 right (best laptop-sized candidate), large-v3-turbo with names 7.8%; fair CPU times and the larger models still running | LOG 13, 16, 17 |
 | A spoken call through GPT-Live with the fast path | **not tested, and will not be soon**: no budget for OpenAI credits; test through a local recogniser and the real chat route instead | LOG 12 |
 | Ears (talking over the assistant), local speech engine, changing an answer mid-sentence | not built; only simulated measurements | LOG 2 |
 
