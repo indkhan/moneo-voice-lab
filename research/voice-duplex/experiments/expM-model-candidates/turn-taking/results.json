@@ -6148,5 +6148,1930 @@
     },
     "wall_seconds": 650,
     "command": "research/.../turn-taking/backchannel.py"
+  },
+  "rightnow": {
+    "experiment": "expM RightNow Duplex v0 controller on the turn-end and overlap probes",
+    "kind": "synthetic SAPI timed software replay (not human audio)",
+    "model": {
+      "repo": "RightNowAI/duplex-v0",
+      "revision": "559402811c93894cdf7f4ddcebf7f5061bc61daa",
+      "license": "Apache-2.0",
+      "encoder_sha256_prefix": "8be66a92e105b090",
+      "controller_sha256_prefix": "b3db116d71d64541",
+      "note": "channel 0 = microphone, channel 1 = assistant's clean output (zeros in the turn-end probe)"
+    },
+    "endpointing": {
+      "results": {
+        "energy_silence20_AND_rightnow_start0.3": {
+          "params": {
+            "silence_ms": 20,
+            "start_threshold": 0.3,
+            "grid_ms": 80
+          },
+          "premature_cuts": 2,
+          "premature_opportunities": 12,
+          "missed_boundaries": 6,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 168,
+          "boundary_latency_ms_max": 188,
+          "boundaries_split": 6,
+          "final_latency_ms_median": 121,
+          "final_latency_ms_max": 332,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 142,
+              "final_latency_ms_max": 332,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 121,
+              "final_latency_ms_max": 144,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 103,
+              "final_latency_ms_max": 160,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 9,
+            "premature_opportunities": 12,
+            "missed_boundaries": 6,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 164,
+            "boundary_latency_ms_max": 187,
+            "boundaries_split": 6,
+            "final_latency_ms_median": 120,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 113,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 113,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 127,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence20_AND_rightnow_start0.5": {
+          "params": {
+            "silence_ms": 20,
+            "start_threshold": 0.5,
+            "grid_ms": 80
+          },
+          "premature_cuts": 1,
+          "premature_opportunities": 12,
+          "missed_boundaries": 6,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 168,
+          "boundary_latency_ms_max": 188,
+          "boundaries_split": 6,
+          "final_latency_ms_median": 121,
+          "final_latency_ms_max": 412,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 142,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 121,
+              "final_latency_ms_max": 144,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 103,
+              "final_latency_ms_max": 160,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 9,
+            "premature_opportunities": 12,
+            "missed_boundaries": 6,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 164,
+            "boundary_latency_ms_max": 187,
+            "boundaries_split": 6,
+            "final_latency_ms_median": 127,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 113,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 136,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 127,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence20_AND_rightnow_start0.7": {
+          "params": {
+            "silence_ms": 20,
+            "start_threshold": 0.7,
+            "grid_ms": 80
+          },
+          "premature_cuts": 1,
+          "premature_opportunities": 12,
+          "missed_boundaries": 7,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 148,
+          "boundary_latency_ms_max": 348,
+          "boundaries_split": 5,
+          "final_latency_ms_median": 132,
+          "final_latency_ms_max": 412,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 3,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 148,
+              "boundary_latency_ms_max": 148,
+              "boundaries_split": 1,
+              "final_latency_ms_median": 184,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 248,
+              "boundary_latency_ms_max": 348,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 121,
+              "final_latency_ms_max": 224,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 248,
+              "boundary_latency_ms_max": 348,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 103,
+              "final_latency_ms_max": 160,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 9,
+            "premature_opportunities": 12,
+            "missed_boundaries": 6,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 164,
+            "boundary_latency_ms_max": 187,
+            "boundaries_split": 6,
+            "final_latency_ms_median": 127,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 113,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 136,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 127,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence160_AND_rightnow_start0.3": {
+          "params": {
+            "silence_ms": 160,
+            "start_threshold": 0.3,
+            "grid_ms": 80
+          },
+          "premature_cuts": 2,
+          "premature_opportunities": 12,
+          "missed_boundaries": 6,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 168,
+          "boundary_latency_ms_max": 188,
+          "boundaries_split": 6,
+          "final_latency_ms_median": 172,
+          "final_latency_ms_max": 332,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 198,
+              "final_latency_ms_max": 332,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 141,
+              "final_latency_ms_max": 222,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 168,
+              "final_latency_ms_max": 212,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 8,
+            "premature_opportunities": 12,
+            "missed_boundaries": 6,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 164,
+            "boundary_latency_ms_max": 187,
+            "boundaries_split": 6,
+            "final_latency_ms_median": 159,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 2,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 144,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 144,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 187,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence160_AND_rightnow_start0.5": {
+          "params": {
+            "silence_ms": 160,
+            "start_threshold": 0.5,
+            "grid_ms": 80
+          },
+          "premature_cuts": 1,
+          "premature_opportunities": 12,
+          "missed_boundaries": 6,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 168,
+          "boundary_latency_ms_max": 188,
+          "boundaries_split": 6,
+          "final_latency_ms_median": 172,
+          "final_latency_ms_max": 412,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 198,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 141,
+              "final_latency_ms_max": 222,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 168,
+              "boundary_latency_ms_max": 188,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 168,
+              "final_latency_ms_max": 212,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 8,
+            "premature_opportunities": 12,
+            "missed_boundaries": 6,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 164,
+            "boundary_latency_ms_max": 187,
+            "boundaries_split": 6,
+            "final_latency_ms_median": 159,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 2,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 144,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 144,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 187,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence160_AND_rightnow_start0.7": {
+          "params": {
+            "silence_ms": 160,
+            "start_threshold": 0.7,
+            "grid_ms": 80
+          },
+          "premature_cuts": 1,
+          "premature_opportunities": 12,
+          "missed_boundaries": 7,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 148,
+          "boundary_latency_ms_max": 348,
+          "boundaries_split": 5,
+          "final_latency_ms_median": 182,
+          "final_latency_ms_max": 412,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 3,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 148,
+              "boundary_latency_ms_max": 148,
+              "boundaries_split": 1,
+              "final_latency_ms_median": 200,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 248,
+              "boundary_latency_ms_max": 348,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 155,
+              "final_latency_ms_max": 224,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 248,
+              "boundary_latency_ms_max": 348,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 168,
+              "final_latency_ms_max": 212,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 8,
+            "premature_opportunities": 12,
+            "missed_boundaries": 6,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 164,
+            "boundary_latency_ms_max": 187,
+            "boundaries_split": 6,
+            "final_latency_ms_median": 159,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 2,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 144,
+                "final_latency_ms_max": 390,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 144,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 164,
+                "boundary_latency_ms_max": 187,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 187,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence360_AND_rightnow_start0.3": {
+          "params": {
+            "silence_ms": 360,
+            "start_threshold": 0.3,
+            "grid_ms": 80
+          },
+          "premature_cuts": 2,
+          "premature_opportunities": 12,
+          "missed_boundaries": 8,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 328,
+          "boundary_latency_ms_max": 388,
+          "boundaries_split": 4,
+          "final_latency_ms_median": 360,
+          "final_latency_ms_max": 422,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 4,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": null,
+              "boundary_latency_ms_max": null,
+              "boundaries_split": 0,
+              "final_latency_ms_median": 360,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 328,
+              "boundary_latency_ms_max": 388,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 368,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 328,
+              "boundary_latency_ms_max": 388,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 341,
+              "final_latency_ms_max": 422,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 6,
+            "premature_opportunities": 12,
+            "missed_boundaries": 8,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 324,
+            "boundary_latency_ms_max": 382,
+            "boundaries_split": 4,
+            "final_latency_ms_median": 368,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 0,
+                "premature_opportunities": 4,
+                "missed_boundaries": 4,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": null,
+                "boundary_latency_ms_max": null,
+                "boundaries_split": 0,
+                "final_latency_ms_median": 384,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 324,
+                "boundary_latency_ms_max": 382,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 384,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 324,
+                "boundary_latency_ms_max": 382,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 347,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence360_AND_rightnow_start0.5": {
+          "params": {
+            "silence_ms": 360,
+            "start_threshold": 0.5,
+            "grid_ms": 80
+          },
+          "premature_cuts": 1,
+          "premature_opportunities": 12,
+          "missed_boundaries": 8,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 368,
+          "boundary_latency_ms_max": 388,
+          "boundaries_split": 4,
+          "final_latency_ms_median": 360,
+          "final_latency_ms_max": 422,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 4,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": null,
+              "boundary_latency_ms_max": null,
+              "boundaries_split": 0,
+              "final_latency_ms_median": 360,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 368,
+              "boundary_latency_ms_max": 388,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 368,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 368,
+              "boundary_latency_ms_max": 388,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 341,
+              "final_latency_ms_max": 422,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 6,
+            "premature_opportunities": 12,
+            "missed_boundaries": 8,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 324,
+            "boundary_latency_ms_max": 382,
+            "boundaries_split": 4,
+            "final_latency_ms_median": 368,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 0,
+                "premature_opportunities": 4,
+                "missed_boundaries": 4,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": null,
+                "boundary_latency_ms_max": null,
+                "boundaries_split": 0,
+                "final_latency_ms_median": 384,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 324,
+                "boundary_latency_ms_max": 382,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 384,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 324,
+                "boundary_latency_ms_max": 382,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 347,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        },
+        "energy_silence360_AND_rightnow_start0.7": {
+          "params": {
+            "silence_ms": 360,
+            "start_threshold": 0.7,
+            "grid_ms": 80
+          },
+          "premature_cuts": 1,
+          "premature_opportunities": 12,
+          "missed_boundaries": 8,
+          "boundary_opportunities": 12,
+          "missed_phrases": 0,
+          "phrases": 48,
+          "boundary_latency_ms_median": 368,
+          "boundary_latency_ms_max": 388,
+          "boundaries_split": 4,
+          "final_latency_ms_median": 360,
+          "final_latency_ms_max": 422,
+          "final_decisions_by_detector": 23,
+          "final_decisions_forced": 1,
+          "by_gap": {
+            "200": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 4,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": null,
+              "boundary_latency_ms_max": null,
+              "boundaries_split": 0,
+              "final_latency_ms_median": 360,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 7,
+              "final_decisions_forced": 1
+            },
+            "600": {
+              "premature_cuts": 0,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 368,
+              "boundary_latency_ms_max": 388,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 368,
+              "final_latency_ms_max": 412,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            },
+            "1200": {
+              "premature_cuts": 1,
+              "premature_opportunities": 4,
+              "missed_boundaries": 2,
+              "boundary_opportunities": 4,
+              "missed_phrases": 0,
+              "phrases": 16,
+              "boundary_latency_ms_median": 368,
+              "boundary_latency_ms_max": 388,
+              "boundaries_split": 2,
+              "final_latency_ms_median": 341,
+              "final_latency_ms_max": 422,
+              "final_decisions_by_detector": 8,
+              "final_decisions_forced": 0
+            }
+          },
+          "continuous_prosody": {
+            "premature_cuts": 6,
+            "premature_opportunities": 12,
+            "missed_boundaries": 8,
+            "boundary_opportunities": 12,
+            "missed_phrases": 0,
+            "phrases": 48,
+            "boundary_latency_ms_median": 324,
+            "boundary_latency_ms_max": 382,
+            "boundaries_split": 4,
+            "final_latency_ms_median": 368,
+            "final_latency_ms_max": 429,
+            "final_decisions_by_detector": 22,
+            "final_decisions_forced": 2,
+            "by_gap": {
+              "200": {
+                "premature_cuts": 0,
+                "premature_opportunities": 4,
+                "missed_boundaries": 4,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": null,
+                "boundary_latency_ms_max": null,
+                "boundaries_split": 0,
+                "final_latency_ms_median": 384,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "600": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 324,
+                "boundary_latency_ms_max": 382,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 384,
+                "final_latency_ms_max": 401,
+                "final_decisions_by_detector": 7,
+                "final_decisions_forced": 1
+              },
+              "1200": {
+                "premature_cuts": 3,
+                "premature_opportunities": 4,
+                "missed_boundaries": 2,
+                "boundary_opportunities": 4,
+                "missed_phrases": 0,
+                "phrases": 16,
+                "boundary_latency_ms_median": 324,
+                "boundary_latency_ms_max": 382,
+                "boundaries_split": 2,
+                "final_latency_ms_median": 347,
+                "final_latency_ms_max": 429,
+                "final_decisions_by_detector": 8,
+                "final_decisions_forced": 0
+              }
+            }
+          }
+        }
+      },
+      "gap_peak_start_probability": {
+        "expF|unfinished": {
+          "median": 0.013,
+          "min": 0.0,
+          "max": 0.804,
+          "n": 12
+        },
+        "expF|finished": {
+          "median": 0.278,
+          "min": 0.0,
+          "max": 1.0,
+          "n": 12
+        },
+        "continuous|unfinished": {
+          "median": 1.0,
+          "min": 0.001,
+          "max": 1.0,
+          "n": 12
+        },
+        "continuous|finished": {
+          "median": 0.48,
+          "min": 0.0,
+          "max": 1.0,
+          "n": 12
+        }
+      },
+      "streaming_check": {
+        "frames": 68,
+        "cpu_ms_per_80ms_frame_median": 125.0,
+        "max_abs_prob_diff_vs_offline": 6.981194019317627e-06
+      }
+    },
+    "overlap": {
+      "results": {
+        "echo-20dB|user0dB": {
+          "rightnow_stop_thr0.3_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 23,
+            "floor_caught_within_700ms": 22,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 25,
+            "backchannel_stopped_bot": 23,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.3_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 21,
+            "floor_caught_within_700ms": 20,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 31,
+            "backchannel_stopped_bot": 17,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 21,
+            "floor_caught_within_700ms": 20,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 26,
+            "backchannel_stopped_bot": 22,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 21,
+            "floor_caught_within_700ms": 20,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 31,
+            "backchannel_stopped_bot": 17,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 21,
+            "floor_caught_within_700ms": 20,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 27,
+            "backchannel_stopped_bot": 21,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 21,
+            "floor_caught_within_700ms": 20,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 31,
+            "backchannel_stopped_bot": 17,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 0,
+            "floor_caught_within_700ms": 0,
+            "floor_stopped_before_user_spoke": 48,
+            "time_to_catch_ms_median": null,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 0,
+            "backchannel_stopped_before_user_spoke": 48,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 2
+          }
+        },
+        "echo-30dB|user0dB": {
+          "rightnow_stop_thr0.3_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 39,
+            "floor_caught_within_700ms": 38,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 17,
+            "backchannel_stopped_bot": 31,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.3_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 38,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 18,
+            "backchannel_stopped_bot": 30,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 39,
+            "floor_caught_within_700ms": 38,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 17,
+            "backchannel_stopped_bot": 31,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 37,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 18,
+            "backchannel_stopped_bot": 30,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 39,
+            "floor_caught_within_700ms": 38,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 17,
+            "backchannel_stopped_bot": 31,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 37,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 18,
+            "backchannel_stopped_bot": 30,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 45,
+            "floor_caught_within_700ms": 45,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "echo-40dB|user0dB": {
+          "rightnow_stop_thr0.3_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 38,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 15,
+            "backchannel_stopped_bot": 33,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.3_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 38,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 17,
+            "backchannel_stopped_bot": 31,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 38,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 15,
+            "backchannel_stopped_bot": 33,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 38,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 17,
+            "backchannel_stopped_bot": 31,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 38,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 15,
+            "backchannel_stopped_bot": 33,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 37,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 17,
+            "backchannel_stopped_bot": 31,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 42,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "no-echo|user0dB": {
+          "rightnow_stop_thr0.3_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 46,
+            "floor_caught_within_700ms": 44,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 120,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 13,
+            "backchannel_stopped_bot": 35,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.3_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 44,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 15,
+            "backchannel_stopped_bot": 33,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 46,
+            "floor_caught_within_700ms": 44,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 13,
+            "backchannel_stopped_bot": 35,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 44,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 16,
+            "backchannel_stopped_bot": 32,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 46,
+            "floor_caught_within_700ms": 44,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 13,
+            "backchannel_stopped_bot": 35,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 43,
+            "floor_caught_within_700ms": 41,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 17,
+            "backchannel_stopped_bot": 31,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 42,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "no-echo|user-12dB": {
+          "rightnow_stop_thr0.3_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 45,
+            "floor_caught_within_700ms": 43,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 21,
+            "backchannel_stopped_bot": 27,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.3_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 44,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 28,
+            "backchannel_stopped_bot": 20,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 45,
+            "floor_caught_within_700ms": 43,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 22,
+            "backchannel_stopped_bot": 26,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 43,
+            "floor_caught_within_700ms": 41,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 28,
+            "backchannel_stopped_bot": 20,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 45,
+            "floor_caught_within_700ms": 43,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 22,
+            "backchannel_stopped_bot": 26,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 43,
+            "floor_caught_within_700ms": 41,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 28,
+            "backchannel_stopped_bot": 20,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 36,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 260,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 12,
+            "backchannel_stopped_bot": 36,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "echo-40dB|user-12dB": {
+          "rightnow_stop_thr0.3_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 40,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 25,
+            "backchannel_stopped_bot": 23,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.3_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 39,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 30,
+            "backchannel_stopped_bot": 18,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 40,
+            "floor_caught_within_700ms": 37,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 25,
+            "backchannel_stopped_bot": 23,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.5_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 39,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 30,
+            "backchannel_stopped_bot": 18,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 39,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 26,
+            "backchannel_stopped_bot": 22,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist2": {
+            "floor_runs": 48,
+            "floor_caught": 39,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 30,
+            "backchannel_stopped_bot": 18,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 36,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 260,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 12,
+            "backchannel_stopped_bot": 36,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        }
+      },
+      "by_utterance_thr0_5": {
+        "no-echo": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 11,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 11,
+            "before_user": 0
+          },
+          "right": {
+            "n": 12,
+            "stopped": 6,
+            "before_user": 0
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 7,
+            "before_user": 0
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 10,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          }
+        },
+        "echo-40dB": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 10,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 9,
+            "before_user": 0
+          },
+          "right": {
+            "n": 12,
+            "stopped": 6,
+            "before_user": 0
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 8,
+            "before_user": 0
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 10,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 11,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 7,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 10,
+            "before_user": 0
+          }
+        },
+        "echo-20dB": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 6,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 7,
+            "before_user": 0
+          },
+          "right": {
+            "n": 12,
+            "stopped": 4,
+            "before_user": 0
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 5,
+            "before_user": 0
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 8,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 7,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 5,
+            "before_user": 0
+          }
+        }
+      },
+      "echo_only_max_stop_probability": {
+        "echo-20dB": 0.0,
+        "echo-30dB": 0.001,
+        "echo-40dB": 0.0,
+        "no-echo": 0.0
+      },
+      "runs": 584
+    },
+    "environment": {
+      "python": "3.11.9",
+      "platform": "Windows-10-10.0.26200-SP0",
+      "cpu": "Intel Core i5-12450HX (12 logical)",
+      "packages": {
+        "numpy": "2.4.6",
+        "torch": "2.15.0",
+        "onnxruntime": "1.32.0",
+        "faster-whisper": "1.2.1",
+        "inworld-sava": "1.0.0",
+        "transformers": "5.24.1",
+        "pywin32": "312"
+      }
+    },
+    "cost": {
+      "threads": 4,
+      "offline_cpu_s_per_audio_s": 0.122
+    },
+    "wall_seconds": 394,
+    "command": "research/voice-duplex/experiments/expM-model-candidates/turn-taking/rightnow.py --threads 4"
   }
 }

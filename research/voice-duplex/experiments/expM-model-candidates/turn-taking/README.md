@@ -107,6 +107,38 @@ Per utterance at the no-echo, thr 0.7 setting (12 runs each): stopped on "stop" 
 
 Reading: with no echo, thr 0.7 passed three of four backchannel words and the long floor-take. It still stopped on every SAPI "mm-hmm", and caught only a third to half of the short floor-takes "wait" and "hold on". Against the naive VAD rule it traded floor-take recall (32/48 vs 42/48 and 48/48) for 36/48 backchannels talked through, versus 0/48 for the naive rule. In every condition with leaked bot speech at or above -40 dB, the detector fired at the echo before the user spoke (p(floor) 0.90-0.91 on echo-only controls), at -40 dB even at thr 0.9 for one echo-only bot. The model expects echo-cancelled mic audio; this probe sets a rough bound, not the residual of a real echo canceller, and the naive Silero rule had the same echo failure. The naive energy rule survived -30 and -40 dB echo only because those levels sit below its 0.009 RMS gate.
 
+## Part 3: RightNow Duplex v0 controller on both probes (2026-11-30)
+
+Model: `RightNowAI/duplex-v0` revision `559402811c93894cdf7f4ddcebf7f5061bc61daa`, Apache-2.0. It has a 38.7M causal student encoder, distilled from Step-Audio R1.1's 637M audio encoder, and an 89.0M causal controller. Per 80 ms frame, the controller reads two 16 kHz channels: channel 0 is the microphone, channel 1 is the assistant's clean output. It predicts WAIT, START, STOP or BACKCHANNEL. The authors trained it on 76 h of Kokoro-voiced synthetic call-centre dialogue and report START precision/recall of 0.57/0.68. In their own system, they use it only to tell backchannels from interruptions. `rightnow.py` imports their `duplex/` and model modules from the pinned download, after those modules were read. It reuses `endpointing.py`'s replay and scorer and builds the overlap runs exactly as `backchannel.py` does. Offline `forward` over each clip matched frame-by-frame `step` to within 7e-6 in probability.
+
+**Turn end** (channel 1 is silence). A cut happens when P(START) ≥ T at an 80 ms grid point after the energy-silence gate.
+
+| Config | expF: premature /12 | expF: missed boundaries /12 | Continuous: premature /12 | Continuous: missed /12 | Boundary latency ms (expF / cont.) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| energy 20 AND START ≥ 0.5 | 1 | 6 | 9 | 6 | 168 / 164 |
+| energy 160 AND START ≥ 0.5 | 1 | 6 | 8 | 6 | 168 / 164 |
+| energy 360 AND START ≥ 0.5 | 1 | 8 | 6 | 8 | 368 / 324 |
+
+T = 0.3 and T = 0.7 differ by at most one case. Peak P(START) inside the inserted gap reverses between fixtures. On expF, the median is 0.01 after an unfinished fragment and 0.28 after a finished request. On the continuous fixture, it is 1.00 and 0.48. The controller has the opposite prosody dependence from SAVA, and it fails to separate the cases on either fixture. This agrees with the authors' own note that it is not good enough to decide when to start.
+
+**Overlap**. A stop happens at the first frame with P(STOP) ≥ T. The naive energy rule is the same as in Part 2.
+
+| Mic | Policy | Floor-takes caught /48 (within 700 ms) | Median catch ms | Stopped before user spoke | Backchannels talked through /48 | Echo-only false stops /2 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| no echo | RightNow STOP ≥ 0.5 | 46 (44) | 160 | 0 | 13 | 0 |
+| no echo | naive energy > 200 ms | 42 (42) | 240 | 0 | 0 | 0 |
+| echo -40 dB | RightNow STOP ≥ 0.5 | 38 (37) | 80 | 0 | 15 | 0 |
+| echo -30 dB | RightNow STOP ≥ 0.5 | 39 (38) | 80 | 0 | 17 | 0 |
+| echo -20 dB | RightNow STOP ≥ 0.5 | 21 | 80 | 0 | 26 | 0 |
+| echo -20 dB | naive energy / Pipecat 0.7 (Part 2) | 0 / 0 | - | 48 / 48 | 0 | 2 / 2 |
+
+The threshold barely matters: T 0.3–0.7 at persistence 1 changes catches by at most 2. Persistence 2 adds 80 ms and talks through 2–6 more backchannels. With no echo at T 0.5, "mm-hmm" and "okay" stopped the bot 11/12 times each, "right" 6/12 and "yeah" 7/12. Floor-takes were caught 10–12/12. At -20 dB echo, "stop" was caught only 1/12. Peak P(STOP) on echo-only controls was ≤ 0.001.
+
+Reading:
+- It is the only detector tested here that never fired on the assistant's own echo. This held at every level, including -20 dB, where Pipecat, Silero and energy all stopped before the user spoke in 48/48 runs. Reading the clean output channel is the likely reason. That matters for laptop calls without ideal echo cancellation.
+- It talks through fewer backchannels than Pipecat at 0.7: 13/48 against 36/48 with no echo. Pipecat, however, catches fewer floor-takes: 32/48 against 46/48. Neither result is a winner on SAPI speech, which does not sound like natural backchannels.
+- **CPU cost.** Frame-by-frame `step` (encoder plus controller, both channels) took 125 ms CPU per 80 ms frame on 4 threads, so it is not real time on this CPU in streaming form. The authors report 12.4 ms on a GPU. Whole-clip `forward` used 0.12 CPU-s per audio-s, so a 2–4 frame step would need measuring before any call test. The 6 GB laptop GPU is untested because the venv has CPU torch.
+
 ## Limits
 
 - Synthetic SAPI David and Zira speech only, 4 request texts, 8 short user utterances: no human hesitations, fillers, accents, noise, codec or real echo. SAPI "mm-hmm" may not sound like a backchannel; the same two voices are bot and user.
@@ -125,6 +157,9 @@ $env:PYTHONUTF8 = "1"
 & $py research/voice-duplex/experiments/expM-model-candidates/turn-taking/endpointing.py --threads 1   # about 6 min
 & $py research/voice-duplex/experiments/expM-model-candidates/turn-taking/backchannel.py               # about 11 min
 & $py research/voice-duplex/experiments/expM-model-candidates/turn-taking/tables.py                    # prints tables
+# Part 3: snapshot_download("RightNowAI/duplex-v0", revision="559402811c93894cdf7f4ddcebf7f5061bc61daa",
+#   local_dir="audio/experiments/expM/hf/RightNowAI-duplex-v0") with safetensors 0.8.0, then (about 7 min):
+& $py research/voice-duplex/experiments/expM-model-candidates/turn-taking/rightnow.py --threads 4
 ```
 
 Hardware: Intel Core i5-12450HX (12 logical CPUs), Windows 11 Home 10.0.26200, CPU only. No model failed to install or run.

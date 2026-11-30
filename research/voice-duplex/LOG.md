@@ -573,3 +573,37 @@ Ran SAVA, Smart Turn v3.2, a lexical completeness rule and combinations on the e
 ## 33. Streaming recognizers in arrival order on private dev speech (2026-11-29)
 
 Replayed 60 train and dev clips (295 s, every third clip up to 20 s) in 160 ms pieces on a virtual clock that adds measured compute, four CPU threads. [Results](experiments/expM-model-candidates/streaming-asr/README.md). References are two machine transcripts (offline Parakeet Unified and Whisper large-v3-turbo, 7.3% apart). Scores use the 44 clips where they agree within 10%, so this is a proxy and favors Parakeet. Cache-aware Nemotron 3.5 Streaming ran at RTF 0.16. Its final arrived 0.17 s after speech ended, it revised 4% of words, and numbers settled at a median of 0.70 s (p90 1.21 s), with 3.7% proxy WER. Buffered Parakeet Unified reached 3.3–3.7% at RTF 0.44–0.82, with slower or less reliable finals. At 160 ms chunks it fell behind real time (RTF 2.2–2.5). The incumbent, Whisper base prefix re-decoding, had RTF 0.83–1.13, revised 27–35% of words and scored 6.4%. The original counter found zero early-versus-final conflicts on anchored number/currency positions for Nemotron, Parakeet Unified and Whisper, 9% for sherpa prefix re-decoding and 13-16% for Moonshine. The [subsequent scorer audit](experiments/expM-model-candidates/streaming-asr/README.md) found that wrong finals and insertions can escape this denominator. Nemotron spells numbers as words, and only 25 clips contain numbers. Load from a concurrent job varied RTF by up to 30%. Earlybird was not run. Next: human references for the 16 financial-token disagreements, Nemotron 3.5 behind the expJ call, and an offline Parakeet/Redux verify pass at the endpoint (DEVL).
+
+## 34. Qwen-Audio-3.1-Live, RightNow Duplex and a local run of the RightNow controller (2026-11-30)
+
+**Sources.** Qwen-Audio-3.1-Live was announced on 2026-11-30 ([post](https://x.com/alibaba_qwen/status/2127335657353969688)). It is a hosted full-duplex model:
+- user and assistant audio interleaved on one timeline
+- barge-ins and false stops revised as audio arrives
+- tool calls that continue during speech
+- a "task harness" for a custom backend agent
+
+The post gives no weights, sizes, latency or benchmarks, and the linked model page returned 404. The design matches our foreground/backend split. It is therefore a whole-call comparator, not a component.
+
+RightNow Duplex v0 ([post](https://x.com/runinfrai/status/2127345101328523568), [card](https://huggingface.co/RightNowAI/duplex-v0), revision `55940281`, Apache-2.0) wraps Step-Audio R1.1 (33.5B, Apache-2.0) unchanged. It adds two models it trained, a 38.7M streaming encoder and an 89M turn controller, and ships the code that trains them and generates its synthetic data. Author-reported figures:
+- 96/100 Big Bench Audio answers correct as text, 86/100 when the audio is transcribed
+- first audio after a median 1.0 s, the full answer after a median 9.2 s
+
+Its turn ending asks the 33B model "has the caller finished?" at 240 ms of silence. That gave 98/100 clean turns, against 96 for a fixed 640 ms silence. Their own controller managed 44, so they use it only for backchannel against interruption. They tried reasoning while the caller is still speaking and switched it off: 50/64 correct against 95/100. The model trusted conclusions drawn from unfinished questions.
+
+**Local run.** The controller ran on the LOG 32 probes ([Part 3](experiments/expM-model-candidates/turn-taking/README.md)). This was a synthetic SAPI timed replay on CPU, with thresholds swept on the evaluation set.
+- **Turn end:** it failed on both fixtures, consistent with the authors. On expF it had 1/12 premature cuts and 6/12 missed boundaries; on the continuous-prosody fixture, 8–9/12 premature cuts. Its prosody dependence is the reverse of SAVA's.
+- **Echo:** in overlap, it was the only detector that never fired on the assistant's own echo. It stopped 0 times before the user spoke at -20, -30 and -40 dB. Energy, Silero and Pipecat stopped before the user in 48/48 runs at -20 dB. It reads the clean output channel.
+- **With no echo:** it caught 46/48 floor-takes (median 160 ms) but talked through only 13/48 backchannels. Pipecat at 0.7 caught 32/48 and talked through 36/48.
+- **Cost:** a streaming step cost 125 ms CPU per 80 ms frame on 4 threads, so it does not run in real time here.
+
+**Can we train on their work?** The backbone cannot run locally: Step-Audio R1.1 at 33.5B needs about 17 GB even at 4 bits, against our 6 GB GPU. Fine-tuning it with QLoRA would need a rented 48 GB-class GPU. It would also send speech to that machine, so only synthetic or consented data could go there. The reusable parts are small:
+- the controller and encoder, which can be fine-tuned on the 6 GB GPU (the controller is about 1.4 GB of fp32 Adam state)
+- the two-channel echo-aware design
+- the data recipe: LLM-written dialogues, Kokoro voices, shared 80 ms timelines with noise, room, line and echo effects, and splits held out by voice and by scenario
+
+Next:
+1. Generate finance-domain timelines with that recipe: amounts split by hesitations, "no, actually" corrections, and backchannels over spoken figures. Fine-tune only the controller's STOP/BACKCHANNEL head on them, and re-score it on Part 2/3 and expJ loopback echo.
+2. Test a text-form "has the caller finished?" judge with a local LM on streaming partials (LOG 33) against SAVA on both fixtures.
+3. Add Qwen-Audio-3.1-Live to the hosted comparison when API access exists.
+
+These findings have not been independently re-checked.
