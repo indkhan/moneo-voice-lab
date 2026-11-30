@@ -594,7 +594,7 @@ Its turn ending asks the 33B model "has the caller finished?" at 240 ms of silen
 - **Turn end:** it failed on both fixtures, consistent with the authors. On expF it had 1/12 premature cuts and 6/12 missed boundaries; on the continuous-prosody fixture, 8–9/12 premature cuts. Its prosody dependence is the reverse of SAVA's.
 - **Echo:** in overlap, it was the only detector that never fired on the assistant's own echo. It stopped 0 times before the user spoke at -20, -30 and -40 dB. Energy, Silero and Pipecat stopped before the user in 48/48 runs at -20 dB. It reads the clean output channel.
 - **With no echo:** it caught 46/48 floor-takes (median 160 ms) but talked through only 13/48 backchannels. Pipecat at 0.7 caught 32/48 and talked through 36/48.
-- **Cost:** a streaming step cost 125 ms CPU per 80 ms frame on 4 threads, so it does not run in real time here.
+- **Cost:** a streaming step took 40–52 ms wall time per 80 ms frame on 4 CPU threads, and 24 ms on the RTX 3050 using 0.6 GB. It runs in real time on both. An earlier draft said 125 ms, which was CPU time summed across threads.
 
 **Can we train on their work?** The backbone cannot run locally: Step-Audio R1.1 at 33.5B needs about 17 GB even at 4 bits, against our 6 GB GPU. Fine-tuning it with QLoRA would need a rented 48 GB-class GPU. It would also send speech to that machine, so only synthetic or consented data could go there. The reusable parts are small:
 - the controller and encoder, which can be fine-tuned on the 6 GB GPU (the controller is about 1.4 GB of fp32 Adam state)

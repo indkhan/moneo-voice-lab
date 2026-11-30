@@ -8073,5 +8073,151 @@
     },
     "wall_seconds": 394,
     "command": "research/voice-duplex/experiments/expM-model-candidates/turn-taking/rightnow.py --threads 4"
+  },
+  "rightnow_speed_cpu": {
+    "torch": "2.15.0+cpu",
+    "cuda": null,
+    "gpu": null,
+    "cpu_threads": 4,
+    "note": "wall time per step(), both channels, after warm-up; 30 s of SAPI speech",
+    "rows": [
+      {
+        "device": "cpu",
+        "dtype": "float32",
+        "frames_per_step": 1,
+        "steps": 349,
+        "wall_ms_median": 52.4,
+        "wall_ms_p95": 65.6,
+        "budget_ms": 80,
+        "real_time_factor_median": 0.655
+      },
+      {
+        "device": "cpu",
+        "dtype": "float32",
+        "frames_per_step": 2,
+        "steps": 174,
+        "wall_ms_median": 61.2,
+        "wall_ms_p95": 92.8,
+        "budget_ms": 160,
+        "real_time_factor_median": 0.382
+      },
+      {
+        "device": "cpu",
+        "dtype": "float32",
+        "frames_per_step": 4,
+        "steps": 87,
+        "wall_ms_median": 54.9,
+        "wall_ms_p95": 106.6,
+        "budget_ms": 320,
+        "real_time_factor_median": 0.171
+      }
+    ],
+    "command": "rightnow_speed.py --threads 4 (expM venv for CPU, venv-cuda for GPU)"
+  },
+  "rightnow_speed_cuda": {
+    "torch": "2.14.1+cu130",
+    "cuda": "13.0",
+    "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "cpu_threads": 4,
+    "note": "wall time per step(), both channels, after warm-up; 30 s of SAPI speech",
+    "rows": [
+      {
+        "device": "cpu",
+        "dtype": "float32",
+        "frames_per_step": 1,
+        "steps": 349,
+        "wall_ms_median": 40.2,
+        "wall_ms_p95": 50.9,
+        "budget_ms": 80,
+        "real_time_factor_median": 0.503
+      },
+      {
+        "device": "cpu",
+        "dtype": "float32",
+        "frames_per_step": 2,
+        "steps": 174,
+        "wall_ms_median": 57.9,
+        "wall_ms_p95": 80.1,
+        "budget_ms": 160,
+        "real_time_factor_median": 0.362
+      },
+      {
+        "device": "cpu",
+        "dtype": "float32",
+        "frames_per_step": 4,
+        "steps": 87,
+        "wall_ms_median": 53.8,
+        "wall_ms_p95": 64.2,
+        "budget_ms": 320,
+        "real_time_factor_median": 0.168
+      },
+      {
+        "device": "cuda",
+        "dtype": "float32",
+        "frames_per_step": 1,
+        "steps": 349,
+        "wall_ms_median": 24.2,
+        "wall_ms_p95": 40.6,
+        "budget_ms": 80,
+        "real_time_factor_median": 0.302,
+        "peak_gpu_mb": 595
+      },
+      {
+        "device": "cuda",
+        "dtype": "float32",
+        "frames_per_step": 2,
+        "steps": 174,
+        "wall_ms_median": 22.9,
+        "wall_ms_p95": 32.5,
+        "budget_ms": 160,
+        "real_time_factor_median": 0.143,
+        "peak_gpu_mb": 597
+      },
+      {
+        "device": "cuda",
+        "dtype": "float32",
+        "frames_per_step": 4,
+        "steps": 87,
+        "wall_ms_median": 22.7,
+        "wall_ms_p95": 33.6,
+        "budget_ms": 320,
+        "real_time_factor_median": 0.071,
+        "peak_gpu_mb": 607
+      },
+      {
+        "device": "cuda",
+        "dtype": "float16",
+        "frames_per_step": 1,
+        "steps": 349,
+        "wall_ms_median": 31.2,
+        "wall_ms_p95": 69.2,
+        "budget_ms": 80,
+        "real_time_factor_median": 0.39,
+        "peak_gpu_mb": 607
+      },
+      {
+        "device": "cuda",
+        "dtype": "float16",
+        "frames_per_step": 2,
+        "steps": 174,
+        "wall_ms_median": 29.5,
+        "wall_ms_p95": 44.1,
+        "budget_ms": 160,
+        "real_time_factor_median": 0.184,
+        "peak_gpu_mb": 607
+      },
+      {
+        "device": "cuda",
+        "dtype": "float16",
+        "frames_per_step": 4,
+        "steps": 87,
+        "wall_ms_median": 29.8,
+        "wall_ms_p95": 38.5,
+        "budget_ms": 320,
+        "real_time_factor_median": 0.093,
+        "peak_gpu_mb": 607
+      }
+    ],
+    "command": "rightnow_speed.py --threads 4 (expM venv for CPU, venv-cuda for GPU)"
   }
 }

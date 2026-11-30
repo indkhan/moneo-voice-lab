@@ -137,7 +137,7 @@ The threshold barely matters: T 0.3–0.7 at persistence 1 changes catches by at
 Reading:
 - It is the only detector tested here that never fired on the assistant's own echo. This held at every level, including -20 dB, where Pipecat, Silero and energy all stopped before the user spoke in 48/48 runs. Reading the clean output channel is the likely reason. That matters for laptop calls without ideal echo cancellation.
 - It talks through fewer backchannels than Pipecat at 0.7: 13/48 against 36/48 with no echo. Pipecat, however, catches fewer floor-takes: 32/48 against 46/48. Neither result is a winner on SAPI speech, which does not sound like natural backchannels.
-- **CPU cost.** Frame-by-frame `step` (encoder plus controller, both channels) took 125 ms CPU per 80 ms frame on 4 threads, so it is not real time on this CPU in streaming form. The authors report 12.4 ms on a GPU. Whole-clip `forward` used 0.12 CPU-s per audio-s, so a 2–4 frame step would need measuring before any call test. The 6 GB laptop GPU is untested because the venv has CPU torch.
+- **Cost (corrected 2026-11-30).** An earlier draft reported 125 ms per 80 ms frame. That figure was process CPU time summed over 4 threads, not wall time. `rightnow_speed.py` measured wall time per `step()` (both channels, after warm-up, 30 s of speech). On the i5 with 4 threads it took 40–52 ms median per 80 ms frame, a real-time factor of 0.5–0.66. Four frames per step took 54 ms per 320 ms, a factor of 0.17. On the RTX 3050 in fp32 it took 24 ms per frame (p95 41 ms), with 0.6 GB of peak GPU memory. fp16 was slower, at 31 ms. Both devices run it in real time. On the CPU it occupies about 1.5 cores, alongside the recognizer and synthesis. That shared load is what to test next.
 
 ## Limits
 
@@ -160,6 +160,8 @@ $env:PYTHONUTF8 = "1"
 # Part 3: snapshot_download("RightNowAI/duplex-v0", revision="559402811c93894cdf7f4ddcebf7f5061bc61daa",
 #   local_dir="audio/experiments/expM/hf/RightNowAI-duplex-v0") with safetensors 0.8.0, then (about 7 min):
 & $py research/voice-duplex/experiments/expM-model-candidates/turn-taking/rightnow.py --threads 4
+& $py research/voice-duplex/experiments/expM-model-candidates/turn-taking/rightnow_speed.py --threads 4
+# GPU: audio/experiments/expM/venv-cuda (torch from the cu130 index, numpy 2.4.6, safetensors 0.8.0), same command
 ```
 
 Hardware: Intel Core i5-12450HX (12 logical CPUs), Windows 11 Home 10.0.26200, CPU only. No model failed to install or run.
