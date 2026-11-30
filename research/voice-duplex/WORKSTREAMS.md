@@ -34,7 +34,7 @@ W3 and W4 need nothing from the others and can start now. W2 is busy on the GPU 
 
 | | Workstream | Status (2026-11-30) | Entry points | Next task |
 |---|---|---|---|---|
-| W1 | Recognition and personalization | Nemotron 3.5 streaming is the incumbent and is wired into expJ. Private adapter cycles exist | expM/streaming-asr, expO, LOG 33 | Score the first stable correct amount and correction on the dev contributor; adapter cycle against Nemotron |
+| W1 | Recognition and personalization | Nemotron 3.5 streaming remains the incumbent in expJ. Earlybird trails it on proxy numbers. Parakeet Redux is a candidate for final verification | expM/streaming-asr, expO, LOG 33 and 36 | Score stable correct amounts and corrections on human-checked dev clips. Compare Nemotron alone with an endpoint verifier and a private adapter |
 | W2 | Turn taking, barge-in, echo | The expP controller fine-tune is running unattended. SAVA, Pipecat and RightNow have been compared | expM/turn-taking, expP, expO presence, LOG 32 and 34 | After expP: barge-in in the live call with real loopback echo. Semantic "has the caller finished?" judge on Nemotron partials |
 | W3 | Foreground engine and sessions | expL fences stale results. Graph and flat join tie (expN) | expL, expN, LOG 31 and 35 | Collection-window merge of results, size-based routing, and linking a backend's question to its task ID |
 | W4 | Speech output | Label-first phrasing is measured. Phonon first audio is 62 ms warm | expC, expJ, LOG 19 and 27–28 | Phonon vs SAPI on the cents ledger, interrupting inside an amount |

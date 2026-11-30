@@ -114,13 +114,18 @@ def main():
                 rows = replay_prefix(decode, args.step, clips, audio)
         info.update(runtime=f"moondream {version('moondream')}",
                     model_file=args.model.as_posix(), step_s=args.step)
-    elif args.candidate == "transcribepsy_endpoint":
+    elif args.candidate in ("transcribepsy_endpoint", "speedasr_endpoint"):
         import sherpa_onnx
 
+        if args.candidate == "transcribepsy_endpoint":
+            files = ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx")
+            model_type = "nemo_transducer"
+        else:
+            files = tuple(f"{part}-epoch-99-avg-1.onnx" for part in ("encoder", "decoder", "joiner"))
+            model_type = ""
         model = sherpa_onnx.OfflineRecognizer.from_transducer(
-            *(str(args.model / name) for name in
-              ("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")),
-            num_threads=4, model_type="nemo_transducer", provider="cpu",
+            *(str(args.model / name) for name in (*files, "tokens.txt")),
+            num_threads=4, model_type=model_type, provider="cpu",
             decoding_method="greedy_search",
         )
 
