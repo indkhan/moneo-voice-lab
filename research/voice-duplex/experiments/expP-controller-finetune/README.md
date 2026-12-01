@@ -33,6 +33,15 @@
 
   The test contributor is opened only after promotion, in a single run.
 
+- **Test-contributor check (frozen 2026-12-01, before the test clips were opened; `test_check.py`).**
+  - Test clips get the same filter as training: Whisper base.en and Parakeet must agree on a Part 1–2 script prompt. Matching runs in memory, and only clip IDs are stored, privately.
+  - There are 480 episodes with seed 777. The assistant channel and the backchannels use dev Phonon voices. Every floor-take is a real test-contributor request.
+  - `head` is confirmed if, at threshold 0.5 and compared with `frozen`:
+    - it catches at least 90% as many floor-takes within 700 ms;
+    - it has no more stops before the caller spoke, on floor-take or backchannel episodes;
+    - it has no more false stops on episodes with no caller speech.
+  - Backchannel talk-through is reported but does not decide the result here, because those backchannels are dev-voice synthetic. `full` is reported for information only.
+
 **What this is.** A timed software replay on synthetic and script-read speech. It is not a device capture or a human evaluation. No financial outcome is measured until the live-call test.
 
 ## Running it unattended

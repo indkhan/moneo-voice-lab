@@ -83,8 +83,9 @@ def room(rng):
     return ir / np.sqrt(np.sum(ir ** 2))
 
 
-def episode(rng, pools, split, kind=None):
-    """Returns mic [T], own [T], labels [NF] (int, -100 = ignored), meta."""
+def episode(rng, pools, split, kind=None, human_p=0.5):
+    """Returns mic [T], own [T], labels [NF] (int, -100 = ignored), meta. human_p: share of floor-takes drawn
+    from real requests (training and dev selection use 0.5; the one-time test check uses 1.0)."""
     T = NF * FRAME
     own = np.zeros(T, np.float32)
     answers = pools[(split, "assistant")]
@@ -106,7 +107,7 @@ def episode(rng, pools, split, kind=None):
     kind = kind or rng.choice(["floor", "backchannel", "none"], p=[0.4, 0.4, 0.2])
     meta = dict(kind=kind, echo_db=echo_db, onset=None, end=None, source=None)
     if kind != "none":
-        if kind == "floor" and pools[(split, "human")] and rng.random() < 0.5:
+        if kind == "floor" and pools[(split, "human")] and rng.random() < human_p:
             src, pool = "human", pools[(split, "human")]
         else:
             src, pool = "tts", pools[(split, kind)]
