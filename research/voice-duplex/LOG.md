@@ -687,3 +687,11 @@ The new `replay --overlap` fixture uses Microsoft David as the caller. After 500
 - "Mm-hmm" is the weakest backchannel for every arm. The SAPI probe already showed 10–12 of 12 stops for it in every arm (LOG 37). Real human "mm-hmm" has not been tested.
 
 Next: the hardware run with `--hardware --mix-mic` (real speaker-to-microphone echo). Measure controller speed on an idle CPU and on the GPU. Add "mm-hmm"-type nasal backchannels to training. Not independently re-checked.
+
+## 40. An int8 `head` is no CPU fallback (2026-12-01)
+
+expQ control Q1-1, run by the expQ owner before its session ended. Receipts are in `audio/experiments/expQ/q1/controls/head-int8/`. Setup: the LOG 39 software overlap replay with Nemotron Q8_0 on 4 threads, `head` with both transformer stacks dynamically quantized to qint8, 2 controller threads. Each of the 8 cells ran once, while expP run 2 trained on the GPU and its data loader used the CPU.
+
+- 5/8 passed. The failures were "Mm-hmm" in both conditions and "Okay" without echo. Successful cuts landed 140–460 ms after the question began.
+- Median step time was 56–125 ms and p95 was 126–689 ms. Decision lag p95 was 0.2–6.5 s.
+- int8 is nowhere near the < 30 ms p95 gate. The distilled students (expQ Q1-3, queued) are the path for the CPU. The GPU `head` control (Q1-2) is queued after expP run 3.
