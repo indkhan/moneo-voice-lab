@@ -52,7 +52,9 @@ def main():
     step("frozen", train + ["--arm", "frozen"], 3)
     step("head", train + ["--arm", "head", "--minutes", "20", "--eval-minutes", "5"], 25)
     step("full", train + ["--arm", "full", "--minutes", "75", "--eval-minutes", "10"], 85)
-    step("probe", [PY, "-B", str(HERE / "probe.py"), run], 25)
+    # The probe runs on CPU and imports expF's VAD (faster_whisper), which only the CPU venv has.
+    cpu_py = C.AUDIO / "experiments" / "expM" / "venv" / "Scripts" / "python.exe"
+    step("probe", [str(cpu_py) if cpu_py.exists() else PY, "-B", str(HERE / "probe.py"), run], 25)
     status["finished"] = datetime.now(timezone.utc).isoformat()
     save()
 

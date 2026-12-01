@@ -21,7 +21,7 @@ flowchart LR
 ```mermaid
 flowchart TB
   W6[W6 Data and references<br/>corpus, labels, Part 3 overlap set] --> W1[W1 Recognition<br/>Nemotron incumbent, adapter]
-  W6 --> W2[W2 Turn taking and barge-in<br/>expP fine-tune running]
+  W6 --> W2[W2 Turn taking and barge-in<br/>expP head arm promoted]
   W2 --> LIVE[Live call integration<br/>expJ]
   W1 --> LIVE
   W4[W4 Speech output<br/>Phonon vs SAPI, amounts] --> LIVE
@@ -30,12 +30,12 @@ flowchart TB
   W2 --> W7[W7 Shrink and speed up<br/>later]
 ```
 
-W3 and W4 need nothing from the others and can start now. W2 is busy on the GPU until expP finishes. Only one session at a time should edit expJ.
+W3 and W4 need nothing from the others and can start now. The GPU is free: expP has finished. Only one session at a time should edit expJ.
 
 | | Workstream | Status (2026-11-30) | Entry points | Next task |
 |---|---|---|---|---|
 | W1 | Recognition and personalization | Nemotron 3.5 streaming remains the incumbent in expJ. Earlybird trails it on proxy numbers. Parakeet Redux is a candidate for final verification | expM/streaming-asr, expO, LOG 33 and 36 | Score stable correct amounts and corrections on human-checked dev clips. Compare Nemotron alone with an endpoint verifier and a private adapter |
-| W2 | Turn taking, barge-in, echo | The expP controller fine-tune is running unattended. SAVA, Pipecat and RightNow have been compared | expM/turn-taking, expP, expO presence, LOG 32 and 34 | After expP: barge-in in the live call with real loopback echo. Semantic "has the caller finished?" judge on Nemotron partials |
+| W2 | Turn taking, barge-in, echo | expP done (LOG 37). The `head` fine-tune passed promotion: 30/48 backchannels talked through, against 13 for the released weights. `full` caught every floor-take but stopped early 10 times | expM/turn-taking, expP, expO presence, LOG 32, 34 and 37 | Sealed test-contributor check of `head`, then barge-in in the live call with real loopback echo. Semantic "has the caller finished?" judge on Nemotron partials |
 | W3 | Foreground engine and sessions | expL fences stale results. Graph and flat join tie (expN) | expL, expN, LOG 31 and 35 | Collection-window merge of results, size-based routing, and linking a backend's question to its task ID |
 | W4 | Speech output | Label-first phrasing is measured. Phonon first audio is 62 ms warm | expC, expJ, LOG 19 and 27–28 | Phonon vs SAPI on the cents ledger, interrupting inside an amount |
 | W5 | Whole-call comparison | The comparator exists. No hosted score yet | expF/realtime-comparison, LOG 30 | Authenticated GPT-Realtime and Gemini Live runs. Check FDB-v3 license and data |
@@ -54,4 +54,4 @@ W3 and W4 need nothing from the others and can start now. W2 is busy on the GPU 
 
 | Run | What | Started | Status file | Expected |
 |---|---|---|---|---|
-| expP `20261130T202415Z` | Phonon render, then frozen, head (20 min) and full (75 min) arms, then the SAPI probe | 2026-11-30 21:24 local | `audio/experiments/expP/logs/status.json` | About 2.5 h |
+| — | Nothing is running. expP `20261130T202415Z` finished 2026-12-01 (LOG 37) | | | |

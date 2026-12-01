@@ -629,3 +629,21 @@ No paper exists for Qwen-Audio-3.1-Live itself. Press coverage describes user au
 ## 36. Compact ASR challengers against Nemotron (2026-11-30)
 
 [Matched train/dev replay](experiments/expM-model-candidates/streaming-asr/challengers.md). Earlybird 29M matched 9/17 number sequences on the proxy consensus subset, versus 16/17 for Nemotron 3.5. Earlybird rewrote 62% of its words versus 4%. It used 702 MiB peak process memory versus 1,256 MiB. The load varied and even the Nemotron repeat fell slightly behind real time, so report both baseline runs and do not infer lightly loaded throughput from this experiment. An independent review confirmed that earlier median number stability for Earlybird reflects its own final tokens where they align to the timing anchor. It does not show that the model got correct numbers early. Endpoint Phonon 2.5 English, Parakeet Ultra, Bark 3.0, TranscribePsy, Qwen3-ASR and smaller controls were also compared. Redux ran on the laptop CPU under WSL and matched both reference models on 24/24 agreed number-bearing clips, against 22/24 for Nemotron, with no added numbers on agreed-empty clips. The independent recount confirmed both recoveries and no regressions under that proxy. Candidate for endpoint verification after human scoring. Real-speaker corrections, verified amounts and currencies, and live call playback remain open.
+
+## 37. Fine-tuning the RightNow controller for finance-call overlap (2026-12-01)
+
+[expP](experiments/expP-controller-finetune/README.md), run `20261130T202415Z`, laptop RTX 3050. The 38.7M encoder stayed frozen. `head` trained the final LayerNorm and output layer for 20 min. `full` trained all 89M controller parameters for 75 min (peak 2.2 GB). Both used synthetic two-channel episodes with Phonon voices and 46 train-contributor requests. This is a timed software replay on new SAPI voices (expM overlap probe), not a device capture or human evaluation. The probe step first failed because the GPU venv lacks `faster_whisper`. It was rerun unchanged in the CPU venv, and `pipeline.py` now uses that venv for the probe.
+
+SAPI probe at threshold 0.5, 48 floor-takes and 48 backchannels per condition:
+
+| Arm | No echo: backchannels talked through | No echo: floor-takes caught | Floor caught at -20 dB echo | Echo-only stops | Stops before the caller spoke | Max echo-only STOP prob. |
+|---|---|---|---|---|---|---|
+| frozen | 13 | 46 | 21 | 0 | 0 | 0.001 |
+| head | **30** | 45 | 25 | 0 | 0 | 0.23 |
+| full | 29 | **48** (all conditions) | **48** | 0 | **10** (backchannel runs at -40 dB echo) | 0.22 |
+
+- **Promotion (frozen criteria): `head` passes, `full` fails.** `head` meets every bar, but only just: backchannels are exactly 30/48. `full` misses the backchannel bar by one, and it stopped 4 + 6 times before the caller spoke in the -40 dB echo conditions.
+- `full` is the better listener for floor-takes: 48/48 in every condition with an 80 ms median, against 21–46 for frozen. Its dev objective was also higher (225 vs 194). Its early stops are the failure to fix, not its recall.
+- Both fine-tunes cut the echo safety margin. The released weights never pushed STOP above 0.001 on echo alone; both fine-tunes reach 0.22–0.23 at -20 dB. That is still below 0.5, but only two echo-only runs per level were scored.
+
+Next: put `head` into the live call with real loopback echo (expJ). Before that, open the sealed test contributor once, as the protocol allows. For a second run, add echo-only and low-level-echo episodes to `full`'s training mix and select on early stops. These findings have not been independently re-checked.
