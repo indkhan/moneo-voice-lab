@@ -20,8 +20,8 @@ def main():
     results_path = HERE / "results.json"
     results = json.loads(results_path.read_text()) if results_path.exists() else {}
     entry = results.setdefault(run, {})
-    for arm in ("frozen", "head", "full"):
-        d = runs / arm
+    for d in sorted(runs.iterdir()):
+        arm = d.name
         if not (d / "receipt.json").exists():
             continue
         receipt = json.loads((d / "receipt.json").read_text())

@@ -46,7 +46,7 @@ W3 and W4 need nothing from the others and can start now. The GPU is free: expP 
 
 - Work on `main`. Run `git pull --rebase` before you start and before each push. Keep commits small, and stage only your workstream's paths.
 - LOG entries are numbered and appended at the end. Take the next free number when you commit, not when you start.
-- The GPU (RTX 3050, 6 GB) is one shared resource. Before starting GPU work, check `audio/experiments/expP/logs/status.json` and `nvidia-smi`.
+- The GPU (RTX 3050, 6 GB) runs one job at a time through the [GPU queue](gpu-queue/README.md). Add GPU jobs there instead of starting them yourself. `audio/gpu-queue/status.json` shows what is running and what is queued.
 - Private audio, transcripts, weights and run receipts stay under `audio/`. Only aggregate counts go into the repository.
 - Long runs go through a detached launcher such as `expP/launch.ps1`, so they don't depend on the session that started them. Record the run ID and the status file here.
 
@@ -54,4 +54,4 @@ W3 and W4 need nothing from the others and can start now. The GPU is free: expP 
 
 | Run | What | Started | Status file | Expected |
 |---|---|---|---|---|
-| — | Nothing is running. expP `20261130T202415Z` finished 2026-12-01 (LOG 37) | | | |
+| GPU queue | expP run 2: two `full` arms with more no-caller and quiet-echo episodes, 120 min each, then the SAPI probe (README "Run 2") | 2026-12-01 21:44 local | `audio/gpu-queue/status.json` | About 4.5 h |

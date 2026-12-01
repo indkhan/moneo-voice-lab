@@ -108,7 +108,7 @@ flowchart TB
     <ul class="rules">
       <li>One session per workstream. Work on <code>main</code>, pull before starting and before each push, small commits.</li>
       <li>Only one session edits the live call (expJ) at a time.</li>
-      <li>The GPU is shared: check the expP status file and <code>nvidia-smi</code> before GPU work.</li>
+      <li>The GPU runs one job at a time through the queue in <code>research/voice-duplex/gpu-queue</code>. Add jobs there; never start GPU work directly.</li>
       <li>Private audio, transcripts and weights stay under <code>audio/</code>. Only totals go into the repository.</li>
       <li>Long runs start through a detached launcher, so they keep going after a session ends.</li>
     </ul>
@@ -117,8 +117,8 @@ flowchart TB
   <section class="panel">
     <h2>Running now</h2>
     <div class="running">
-      <span>Nothing is running. The GPU is free.</span>
-      <span>Last run: expP 20261130T202415Z, finished 2026-12-01 (LOG 37)</span>
+      <span>GPU queue: expP run 2, two full arms with more quiet-echo practice, about 4.5 h</span>
+      <span>status: audio/gpu-queue/status.json · add jobs with gpu-queue/enqueue.py</span>
     </div>
   </section>
 </div>

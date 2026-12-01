@@ -39,6 +39,9 @@ WAIT, START, STOP, BACKCHANNEL = (LABELS.index(x) for x in ("WAIT", "START", "ST
 CROP_S = 12.0
 NF = int(CROP_S * C.RATE) // FRAME
 STOP_FRAMES = 6
+# Training-mix knobs. Defaults are run 1 (LOG 37). The dev set is always built with the defaults, so dev scores stay
+# comparable across runs; main() applies --kinds-p and --low-echo-p only to training episodes.
+MIX = dict(p=(0.4, 0.4, 0.2), low_echo_p=0.0)
 
 
 def load_pools():
@@ -98,13 +101,13 @@ def episode(rng, pools, split, kind=None, human_p=0.5):
     mic = np.zeros(T, np.float32)
     echo_db = None
     if rng.random() > 0.25:
-        echo_db = float(rng.uniform(-45, -12))
+        echo_db = float(rng.uniform(-50, -35) if MIX["low_echo_p"] and rng.random() < MIX["low_echo_p"] else rng.uniform(-45, -12))
         d = int(rng.uniform(0.01, 0.1) * C.RATE)
         e = fftconvolve(own, room(rng))[:T].astype(np.float32) * 10 ** (echo_db / 20)
         mic[d:] += e[:T - d]
     mic += rng.standard_normal(T).astype(np.float32) * 10 ** (rng.uniform(-70, -48) / 20)
     labels = np.full(NF, WAIT, np.int64)
-    kind = kind or rng.choice(["floor", "backchannel", "none"], p=[0.4, 0.4, 0.2])
+    kind = kind or rng.choice(["floor", "backchannel", "none"], p=list(MIX["p"]))
     meta = dict(kind=kind, echo_db=echo_db, onset=None, end=None, source=None)
     if kind != "none":
         if kind == "floor" and pools[(split, "human")] and rng.random() < human_p:
@@ -194,9 +197,14 @@ def main():
     ap.add_argument("--eval-minutes", type=float, default=10)
     ap.add_argument("--dev-episodes", type=int, default=480)
     ap.add_argument("--run", required=True)
+    ap.add_argument("--tag", default="", help="Output under runs/<run>/<arm>-<tag> (run 2 onward)")
+    ap.add_argument("--kinds-p", default="0.4,0.4,0.2", help="Training shares of floor, backchannel, none episodes")
+    ap.add_argument("--low-echo-p", type=float, default=0.0, help="Share of echo episodes drawn at -50..-35 dB")
+    ap.add_argument("--wait-weight", type=float, default=0.2, help="Loss weight of WAIT frames")
+    ap.add_argument("--early-penalty", type=float, default=2.0, help="Dev objective weight of early and false stops")
     args = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    out = C.PRIVATE / "runs" / args.run / args.arm
+    out = C.PRIVATE / "runs" / args.run / (f"{args.arm}-{args.tag}" if args.tag else args.arm)
     out.mkdir(parents=True, exist_ok=True)
     log = open(out / "log.jsonl", "a", encoding="utf-8")
     write = lambda **r: (log.write(json.dumps(r) + "\n"), log.flush(), print(r, flush=True))
@@ -206,6 +214,7 @@ def main():
     rng_dev = np.random.default_rng(12345)
     kinds = ["floor", "backchannel", "none"]
     dev_set = [episode(rng_dev, pools, "dev", kinds[i % 3]) for i in range(args.dev_episodes)]
+    MIX.update(p=tuple(float(x) for x in args.kinds_p.split(",")), low_echo_p=args.low_echo_p)
 
     enc = load_student(C.RIGHTNOW / "checkpoints" / "encoder.safetensors", dev).requires_grad_(False)
     ctl = load_controller(C.RIGHTNOW / "checkpoints" / "controller.safetensors", dev)
@@ -232,7 +241,7 @@ def main():
         params = list(ctl.parameters())
         lr = args.lr or 2e-5
     opt = torch.optim.AdamW(params, lr=lr, betas=(0.9, 0.98), weight_decay=0.01)
-    weights = torch.tensor([0.2, 1.0, 1.0, 1.0], device=dev)
+    weights = torch.tensor([args.wait_weight, 1.0, 1.0, 1.0], device=dev)
     rng = np.random.default_rng(2026)
     t0 = last_eval = time.time()
     step = 0
@@ -242,7 +251,7 @@ def main():
         700 ms at threshold 0.5, with any stop before onset or on an echo-only episode counted against it twice."""
         s = d["thr0.5"]
         return (s["backchannel_talked_through"] + s["floor_caught_700ms"]
-                - 2 * (s["none_false_stops"] + s["floor_stopped_before_onset"] + s["backchannel_stopped_before_onset"]))
+                - args.early_penalty * (s["none_false_stops"] + s["floor_stopped_before_onset"] + s["backchannel_stopped_before_onset"]))
 
     best_obj = objective(best["dev"])
     torch.save(ctl.state_dict(), out / "best.pt")

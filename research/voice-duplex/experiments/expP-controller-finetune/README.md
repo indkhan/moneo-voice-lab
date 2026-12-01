@@ -54,3 +54,16 @@ powershell -File research/voice-duplex/experiments/expP-controller-finetune/laun
 `pipeline.py` waits for or runs `render.py` (about 20 min, CPU). It then runs `frozen`, `head` (20 min), `full` (75 min) and `probe.py` (SAPI probe per arm). Run outputs, weights and receipts stay under the ignored `audio/experiments/expP/runs/<run>/`. Only aggregate counts are written to `results.json` here.
 
 Environment: `audio/experiments/expM/venv-cuda`. It is Python 3.11 with torch from the cu130 index, numpy 2.4.6, safetensors 0.8.0, scipy, ptts 0.7.1, huggingface_hub and pywin32. The hardware is an RTX 3050 6 GB with an i5-12450HX. A smoke run used 2.2 GB of GPU memory at about 170 steps per minute with batch 8.
+
+## Run 2: fixing `full`'s early stops (frozen 2026-12-01, before training)
+
+Run 1's `full` arm (LOG 37–38) caught every floor-take but stopped 10 times before the caller spoke under -40 dB echo. Hypothesis: training had too few chances to learn "keep talking through quiet echo". WAIT frames carried a loss weight of only 0.2. Only 20% of episodes had no caller event, and quiet echo (-45 to -35 dB) was rare.
+
+- Two `full` arms, 120 min each, run `20261201-run2`. Everything else is as in run 1: encoder frozen, seed 2026, same dev set.
+  - `full-mix`: training episode shares 35% floor-take, 30% backchannel and 35% no caller. 40% of echo episodes are drawn at -50 to -35 dB. The dev objective counts early and false stops 4× instead of 2×.
+  - `full-mixw`: the same, with WAIT loss weight 0.5 instead of 0.2.
+- Promotion uses run 1's SAPI probe bars (`head` passed them in LOG 37). A run-2 arm replaces `head` only if both hold:
+  1. it passes all of those bars;
+  2. on run 1's dev set, with run 1's objective (penalty 2×), it beats `head`'s 194.
+
+  If both arms qualify, the higher dev objective wins. The SAPI probe is now on its second use and the test contributor is spent (LOG 38), so a winner still needs the live-call test before it counts as better.
