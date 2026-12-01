@@ -41,7 +41,7 @@ NF = int(CROP_S * C.RATE) // FRAME
 STOP_FRAMES = 6
 # Training-mix knobs. Defaults are run 1 (LOG 37). The dev set is always built with the defaults, so dev scores stay
 # comparable across runs; main() applies --kinds-p and --low-echo-p only to training episodes.
-MIX = dict(p=(0.4, 0.4, 0.2), low_echo_p=0.0)
+MIX = dict(p=(0.4, 0.4, 0.2), low_echo_p=0.0, real_echo_p=0.0)
 
 
 def load_pools():
@@ -67,6 +67,22 @@ def load_pools():
             clips.append(trim(x))
         pools[(split, "human")] = clips
     return pools
+
+
+def add_extra(pools, extra_tts=(), echo_pairs=None):
+    """Run 3 onward: more synthetic clips (e.g. nasal backchannels) and recorded echo pairs. Call after the dev set
+    is built, so dev scores stay comparable with runs 1 and 2."""
+    for path in extra_tts:
+        for key, x in np.load(path).items():
+            role, voice, _ = key.split("|")
+            pools.setdefault(("dev" if voice in C.DEV_VOICES else "train", role), []).append(x)
+    if echo_pairs:
+        z = np.load(echo_pairs)
+        for key in z.files:
+            if key.startswith("own|"):
+                voice = key.split("|")[1]
+                pools.setdefault(("dev" if voice in C.DEV_VOICES else "train", "echo_pairs"), []).append(
+                    (z[key], z["mic|" + voice]))
 
 
 def trim(x, rel=0.03, pad=160):
@@ -100,7 +116,18 @@ def episode(rng, pools, split, kind=None, human_p=0.5):
         t += len(a) + int(rng.uniform(0.15, 0.5) * C.RATE)
     mic = np.zeros(T, np.float32)
     echo_db = None
-    if rng.random() > 0.25:
+    pairs = pools.get((split, "echo_pairs")) if MIX["real_echo_p"] else None
+    if pairs and rng.random() < MIX["real_echo_p"]:
+        # A recorded pair from this laptop (echo_pairs.py): the played answer and what the microphone captured,
+        # on one clock, after Windows capture processing. Same gain on both, +-10 dB for volume variation.
+        po, pm = pairs[rng.integers(len(pairs))]
+        n = min(T - own_start, len(po))
+        g = 10 ** (rng.uniform(-24, -16) / 20) / (np.sqrt(np.mean(po ** 2)) + 1e-9)
+        own[:] = 0
+        own[own_start:own_start + n] = po[:n] * g
+        mic[own_start:own_start + n] += pm[:n] * g * 10 ** (rng.uniform(-10, 10) / 20)
+        echo_db = "real"
+    elif rng.random() > 0.25:
         echo_db = float(rng.uniform(-50, -35) if MIX["low_echo_p"] and rng.random() < MIX["low_echo_p"] else rng.uniform(-45, -12))
         d = int(rng.uniform(0.01, 0.1) * C.RATE)
         e = fftconvolve(own, room(rng))[:T].astype(np.float32) * 10 ** (echo_db / 20)
@@ -201,6 +228,10 @@ def main():
     ap.add_argument("--kinds-p", default="0.4,0.4,0.2", help="Training shares of floor, backchannel, none episodes")
     ap.add_argument("--low-echo-p", type=float, default=0.0, help="Share of echo episodes drawn at -50..-35 dB")
     ap.add_argument("--wait-weight", type=float, default=0.2, help="Loss weight of WAIT frames")
+    ap.add_argument("--extra-tts", nargs="*", default=[], help="Extra rendered clips (npz, same key format)")
+    ap.add_argument("--echo-pairs", help="Recorded echo pairs npz (echo_pairs.py)")
+    ap.add_argument("--real-echo-p", type=float, default=0.0, help="Share of training episodes using a recorded pair")
+    ap.add_argument("--init", help="Start from these controller weights instead of the released ones")
     ap.add_argument("--early-penalty", type=float, default=2.0, help="Dev objective weight of early and false stops")
     args = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -214,10 +245,14 @@ def main():
     rng_dev = np.random.default_rng(12345)
     kinds = ["floor", "backchannel", "none"]
     dev_set = [episode(rng_dev, pools, "dev", kinds[i % 3]) for i in range(args.dev_episodes)]
-    MIX.update(p=tuple(float(x) for x in args.kinds_p.split(",")), low_echo_p=args.low_echo_p)
+    MIX.update(p=tuple(float(x) for x in args.kinds_p.split(",")), low_echo_p=args.low_echo_p, real_echo_p=args.real_echo_p)
+    add_extra(pools, args.extra_tts, args.echo_pairs)
+    write(event="train_pools", **{f"{s}|{r}": len(v) for (s, r), v in pools.items()})
 
     enc = load_student(C.RIGHTNOW / "checkpoints" / "encoder.safetensors", dev).requires_grad_(False)
     ctl = load_controller(C.RIGHTNOW / "checkpoints" / "controller.safetensors", dev)
+    if args.init:
+        ctl.load_state_dict(torch.load(args.init, map_location=dev, weights_only=True))
     ctl.train()
     receipt = dict(arm=args.arm, run=args.run, device=str(dev), gpu=torch.cuda.get_device_name(0) if dev.type == "cuda" else None,
                    torch=torch.__version__, git=C.git_rev(), code={f: C.sha(C.HERE / f) for f in ("common.py", "train.py", "render.py")},

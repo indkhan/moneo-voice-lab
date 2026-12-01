@@ -67,3 +67,16 @@ Run 1's `full` arm (LOG 37–38) caught every floor-take but stopped 10 times be
   2. on run 1's dev set, with run 1's objective (penalty 2×), it beats `head`'s 194.
 
   If both arms qualify, the higher dev objective wins. The SAPI probe is now on its second use and the test contributor is spent (LOG 38), so a winner still needs the live-call test before it counts as better.
+
+## Run 3: hummed backchannels and real laptop echo (frozen 2026-12-01, before training)
+
+Every arm still stops on "mm-hmm" (SAPI probe: 10–12 of 12 in all arms; live-call replay, LOG 39). Run 3 adds two kinds of training data:
+
+- 500 hummed or nasal backchannels: "mm", "hmm", "mm hmm", "uh huh" and similar, two renderings per voice (`render_nasal.py`, `tts-nasal.npz`).
+- 25 recorded echo pairs (`echo_pairs.py`): assistant answers played through this laptop's speakers and captured by its microphone array. Windows' capture processing left residual echo at a median -68 dB relative to playback, around the noise floor. 25% of training episodes use a train-voice pair.
+
+Run `20261201-run3`, both arms from the released weights, with the same dev set as runs 1–2:
+- `head-r3`: 30 min.
+- `full-r3`: 120 min, with run 2's `full-mixw` settings (shares 35/30/35, 40% quiet echo, WAIT weight 0.5, penalty 4×).
+
+Promotion is the same as run 2: pass run 1's SAPI probe bars, and beat `head`'s dev objective of 194 (run 1's objective). The SAPI per-utterance stops on "mm-hmm" are reported next to the totals. The SAPI voices are never trained on.
