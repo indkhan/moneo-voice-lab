@@ -35,7 +35,8 @@ def match():
     import reading_matches as R
 
     parakeet = Path.home() / "moneo-voice-tests/models/sherpa/sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-non-streaming"
-    runs = B.decoders(None, parakeet, 4)
+    whisper = Path.home() / ".cache/huggingface/hub/models--Systran--faster-whisper-base.en/snapshots" / B.WHISPER_REV
+    runs = B.decoders(whisper if whisper.exists() else None, parakeet, 4)
     prompts = R.load_prompts(R.SCRIPT.read_text(encoding="utf-8"))
     prompt_tokens = {k: R.tokens(t) for k, t in prompts.items()}
     ids, parts, n = [], Counter(), 0

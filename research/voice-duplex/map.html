@@ -87,7 +87,7 @@ flowchart TB
     <h2>Workstreams</h2>
     <div class="rows">
       <div class="row"><span class="id">W2</span><span class="name">Turn taking, barge-in, echo <span class="chip ready">ready</span></span>
-        <div class="detail"><b>Done:</b> the fine-tuned RightNow head now talks through 30 of 48 backchannels, against 13 before, with no stops on echo (LOG 37). <b>Next:</b> a single check on the sealed test speaker, then barge-in inside the live call with real loopback echo, and a "has the caller finished?" judge on streaming text.</div></div>
+        <div class="detail"><b>Done:</b> the fine-tuned RightNow head now talks through 30 of 48 backchannels, against 13 before, with no stops on echo (LOG 37). It held up on the sealed test speaker (LOG 38). <b>Next:</b> barge-in inside the live call with real loopback echo, and a "has the caller finished?" judge on streaming text.</div></div>
       <div class="row"><span class="id">W3</span><span class="name">Engine and sessions <span class="chip ready">ready</span></span>
         <div class="detail"><b>Next:</b> merge results that finish close together into one reply, route short tasks to the foreground and long ones to the backend, and route a backend's question back to its task. Synthetic only, no GPU.</div></div>
       <div class="row"><span class="id">W4</span><span class="name">Speech output <span class="chip ready">ready</span></span>

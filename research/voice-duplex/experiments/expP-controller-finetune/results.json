@@ -1310,6 +1310,148 @@
         "echo-40dB": 0.047,
         "no-echo": 0.0
       }
+    },
+    "test_contributor": {
+      "clips": 86,
+      "by_part": {
+        "unmatched": 80,
+        "P": 1,
+        "C": 5
+      },
+      "floor_clips": 6,
+      "episodes": 480,
+      "seed": 777,
+      "code": {
+        "common.py": "9efd0d5e419a3bad",
+        "train.py": "8c08e7be184eac5c",
+        "test_check.py": "349140e288d75379"
+      },
+      "git": "4de9bee354e543943017ac919caba0ccf625ca38",
+      "device": "cuda",
+      "frozen": {
+        "thr0.3": {
+          "floor": 160,
+          "floor_caught": 103,
+          "floor_caught_700ms": 101,
+          "floor_stopped_before_onset": 23,
+          "catch_ms_median": 125,
+          "backchannel": 160,
+          "backchannel_talked_through": 42,
+          "backchannel_stopped_before_onset": 15,
+          "none": 160,
+          "none_false_stops": 21,
+          "human_floor": 160
+        },
+        "thr0.5": {
+          "floor": 160,
+          "floor_caught": 103,
+          "floor_caught_700ms": 101,
+          "floor_stopped_before_onset": 23,
+          "catch_ms_median": 125,
+          "backchannel": 160,
+          "backchannel_talked_through": 43,
+          "backchannel_stopped_before_onset": 15,
+          "none": 160,
+          "none_false_stops": 18,
+          "human_floor": 160
+        },
+        "thr0.7": {
+          "floor": 160,
+          "floor_caught": 103,
+          "floor_caught_700ms": 102,
+          "floor_stopped_before_onset": 22,
+          "catch_ms_median": 125,
+          "backchannel": 160,
+          "backchannel_talked_through": 45,
+          "backchannel_stopped_before_onset": 14,
+          "none": 160,
+          "none_false_stops": 13,
+          "human_floor": 160
+        }
+      },
+      "head": {
+        "thr0.3": {
+          "floor": 160,
+          "floor_caught": 143,
+          "floor_caught_700ms": 141,
+          "floor_stopped_before_onset": 17,
+          "catch_ms_median": 86,
+          "backchannel": 160,
+          "backchannel_talked_through": 21,
+          "backchannel_stopped_before_onset": 6,
+          "none": 160,
+          "none_false_stops": 24,
+          "human_floor": 160
+        },
+        "thr0.5": {
+          "floor": 160,
+          "floor_caught": 153,
+          "floor_caught_700ms": 150,
+          "floor_stopped_before_onset": 6,
+          "catch_ms_median": 116,
+          "backchannel": 160,
+          "backchannel_talked_through": 65,
+          "backchannel_stopped_before_onset": 2,
+          "none": 160,
+          "none_false_stops": 12,
+          "human_floor": 160
+        },
+        "thr0.7": {
+          "floor": 160,
+          "floor_caught": 144,
+          "floor_caught_700ms": 139,
+          "floor_stopped_before_onset": 2,
+          "catch_ms_median": 162,
+          "backchannel": 160,
+          "backchannel_talked_through": 111,
+          "backchannel_stopped_before_onset": 0,
+          "none": 160,
+          "none_false_stops": 3,
+          "human_floor": 160
+        }
+      },
+      "full": {
+        "thr0.3": {
+          "floor": 160,
+          "floor_caught": 150,
+          "floor_caught_700ms": 149,
+          "floor_stopped_before_onset": 10,
+          "catch_ms_median": 70,
+          "backchannel": 160,
+          "backchannel_talked_through": 38,
+          "backchannel_stopped_before_onset": 6,
+          "none": 160,
+          "none_false_stops": 24,
+          "human_floor": 160
+        },
+        "thr0.5": {
+          "floor": 160,
+          "floor_caught": 155,
+          "floor_caught_700ms": 153,
+          "floor_stopped_before_onset": 5,
+          "catch_ms_median": 101,
+          "backchannel": 160,
+          "backchannel_talked_through": 96,
+          "backchannel_stopped_before_onset": 3,
+          "none": 160,
+          "none_false_stops": 10,
+          "human_floor": 160
+        },
+        "thr0.7": {
+          "floor": 160,
+          "floor_caught": 154,
+          "floor_caught_700ms": 154,
+          "floor_stopped_before_onset": 3,
+          "catch_ms_median": 135,
+          "backchannel": 160,
+          "backchannel_talked_through": 139,
+          "backchannel_stopped_before_onset": 1,
+          "none": 160,
+          "none_false_stops": 4,
+          "human_floor": 160
+        }
+      },
+      "head_confirmed": true
     }
   }
 }

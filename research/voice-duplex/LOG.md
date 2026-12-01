@@ -647,3 +647,23 @@ SAPI probe at threshold 0.5, 48 floor-takes and 48 backchannels per condition:
 - Both fine-tunes cut the echo safety margin. The released weights never pushed STOP above 0.001 on echo alone; both fine-tunes reach 0.22–0.23 at -20 dB. That is still below 0.5, but only two echo-only runs per level were scored.
 
 Next: put `head` into the live call with real loopback echo (expJ). Before that, open the sealed test contributor once, as the protocol allows. For a second run, add echo-only and low-level-echo episodes to `full`'s training mix and select on early stops. These findings have not been independently re-checked.
+
+## 38. expP `head` holds up on the sealed test contributor (2026-12-01)
+
+This is the single test run allowed after promotion. The criteria were frozen first ([expP README](experiments/expP-controller-finetune/README.md), commit 4de9bee). It was a timed software replay: 480 episodes, seed 777, assistant channel and backchannels in dev Phonon voices, every floor-take a real request from the test contributor.
+
+The match filter accepted only 6 of the contributor's 86 clips: 1 from Part 1, 5 from Part 2, 80 unmatched. Training had 46 of 143. This speaker departed from the script more, so the 160 floor-take episodes reuse 6 utterances with different cuts, levels, echo and timing. The evidence is thin on speech variety.
+
+Threshold 0.5, 160 episodes per kind:
+
+| Arm | Floor-takes caught within 700 ms | Median catch | Stops before the caller spoke (floor / backchannel) | False stops, no caller | Backchannels talked through* |
+|---|---|---|---|---|---|
+| frozen | 101 | 125 ms | 23 / 15 | 18 | 43 |
+| head | 150 | 116 ms | 6 / 2 | 12 | 65 |
+| full | 153 | 101 ms | 5 / 3 | 10 | 96 |
+
+\*Synthetic dev-voice backchannels: reported, not part of the decision.
+
+**`head` is confirmed** on every frozen criterion. Both fine-tunes beat the released weights on a person never used for training or selection. `full` is slightly better than `head` on every column here. Its only failure remains the early stops at -40 dB echo on the SAPI probe (LOG 37). The test contributor is now spent for expP selection.
+
+Next: put `head` into the live call (expJ) with real loopback echo. Run a second `full` fine-tune with echo-only and low-echo episodes, and select it on early stops using dev data only. These findings have not been independently re-checked.
