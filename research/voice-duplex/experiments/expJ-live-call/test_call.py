@@ -1,5 +1,6 @@
 import unittest
 from threading import Event
+from unittest.mock import Mock
 
 import numpy as np
 
@@ -39,6 +40,18 @@ class FinanceTests(unittest.TestCase):
 
 
 class CallTests(unittest.TestCase):
+    def test_controller_cut_submits_one_replacement_stream(self):
+        controller = Mock(p_stop=0.9)
+        controller.take_stop.return_value = 1.
+        call = Call(None, lambda _: VOICE, stream_recognize=Mock(), controller=controller)
+        self.addCleanup(call.close)
+        call.playback, call.playing_since = VOICE * 4, 0.5
+        # Count submissions without blocking a real decoder on an orphaned queue.
+        call.worker.submit = Mock()
+        call.step(VOICE, 1.)
+        call.worker.submit.assert_called_once()
+        self.assertIs(call.worker.submit.call_args.args[1], call.stream_queue)
+
     def run_frame(self, call, frame=SILENCE):
         self.at += 0.02
         return call.step(frame, self.at)

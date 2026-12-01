@@ -294,11 +294,6 @@ class Call:
             self.onset = onset
             self.start_turn(at, frames)
             self.quiet = 0 if active else self.quiet
-            if self.stream_recognize is not None:
-                self.stream_queue = SimpleQueue()
-                cancelled = Event()
-                self.stream_job = (cancelled, self.worker.submit(self.make_stream_reply, self.stream_queue, cancelled))
-                self.stream_sent = 0
         elif self.overlap_onset is not None and self.quiet >= END_FRAMES:
             self.emit("talked_through", at, onset_at=self.overlap_onset, p_backchannel=round(self.controller.p_bc, 3))
             self.overlap_onset = None
