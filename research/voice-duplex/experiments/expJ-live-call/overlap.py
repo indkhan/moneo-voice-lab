@@ -37,15 +37,9 @@ class OverlapController:
         self.torch = torch
         self.stop_index = LABELS.index("STOP")
         self.bc_index = LABELS.index("BACKCHANNEL")
-        self.enc = load_student(REPO / "checkpoints" / "encoder.safetensors").eval()
-        self.ctl = load_controller(REPO / "checkpoints" / "controller.safetensors").eval()
-        path = NAMED.get(weights, None if weights == "released" else Path(weights))
-        if path is not None:
-            self.ctl.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
-        self.weights = "released" if path is None else str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
+        self.configure(weights, load_student, load_controller)
         self.threshold = threshold
-        self.enc_state = self.enc.init_state(2, torch.device("cpu"))
-        self.ctl_state = self.ctl.init_state()
+        self.reset()
         self.mic, self.own = [], []
         self.jobs = SimpleQueue()
         self.lock = threading.Lock()
@@ -58,11 +52,23 @@ class OverlapController:
         with torch.inference_mode():  # warm up so the first live step is not slow
             for _ in range(3):
                 self.step(np.zeros((2, 1280 * (1 + _ % 2)), np.float32))
-        self.enc_state = self.enc.init_state(2, torch.device("cpu"))
-        self.ctl_state = self.ctl.init_state()
+        self.reset()
         self.step_ms.clear()
         self.thread = threading.Thread(target=self.run, name="overlap-controller", daemon=True)
         self.thread.start()
+
+    def configure(self, weights, load_student, load_controller):
+        self.device = self.torch.device("cpu")
+        self.enc = load_student(REPO / "checkpoints" / "encoder.safetensors").eval()
+        self.ctl = load_controller(REPO / "checkpoints" / "controller.safetensors").eval()
+        path = NAMED.get(weights, None if weights == "released" else Path(weights))
+        if path is not None:
+            self.ctl.load_state_dict(self.torch.load(path, map_location="cpu", weights_only=True))
+        self.weights = "released" if path is None else str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
+
+    def reset(self):
+        self.enc_state = self.enc.init_state(2, self.device)
+        self.ctl_state = self.ctl.init_state()
 
     def push(self, mic, own, at):
         """Called on the audio thread with one 20 ms frame of each channel (int16 PCM bytes)."""
@@ -81,11 +87,15 @@ class OverlapController:
     def step(self, wav):
         """wav: [2, k * 1280]. Returns P per 80 ms frame, [k, 4]."""
         start = perf_counter()
-        feats, self.enc_state = self.enc.step(self.torch.from_numpy(wav), self.enc_state)
-        logits, self.ctl_state = self.ctl.step(feats[0:1], feats[1:2], self.ctl_state)
-        p = self.torch.softmax(logits[0].float(), dim=-1).numpy()
+        logits = self.predict(self.torch.from_numpy(wav).to(self.device))
+        p = self.torch.softmax(logits[0].float(), dim=-1).cpu().numpy()
         self.step_ms.append((perf_counter() - start) * 1_000)
         return p
+
+    def predict(self, wav):
+        feats, self.enc_state = self.enc.step(wav, self.enc_state)
+        logits, self.ctl_state = self.ctl.step(feats[0:1], feats[1:2], self.ctl_state)
+        return logits
 
     def run(self):
         with self.torch.inference_mode():

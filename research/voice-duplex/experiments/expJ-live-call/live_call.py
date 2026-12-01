@@ -128,7 +128,7 @@ def main():
         mode.add_argument("--model", help="Whisper model name/path or local Nemotron GGUF path")
         mode.add_argument("--download-model", action="store_true", help="allow Whisper model downloads on startup")
         mode.add_argument("--threshold", type=float, default=0.009, help="voice RMS threshold, 0 to 1")
-        mode.add_argument("--controller", help="echo-aware barge-in: released, head, or a path to expP controller weights")
+        mode.add_argument("--controller", help="released, head, expP weights, head-int8, head-gpu, or student:<expQ export>")
         mode.add_argument("--controller-threshold", type=float, default=0.5, help="P(STOP) that cuts a playing reply")
         mode.add_argument("--controller-threads", type=int, default=4, help="CPU threads for the controller")
     args = parser.parse_args()
@@ -155,6 +155,9 @@ def main():
         controller = None
         if args.controller:
             from overlap import OverlapController
+            if args.controller in ("head-int8", "head-gpu") or args.controller.startswith("student:"):
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expQ-controller-distill"))
+                from q_adapter import ExperimentController as OverlapController
             controller = OverlapController(args.controller, args.controller_threshold, args.controller_threads)
         call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize,
                     controller=controller)
