@@ -1,0 +1,14 @@
+{
+  "name": "expQ-q1-03-ladder",
+  "why": "Train and select six matched arms on the frozen expP development set.",
+  "expected_minutes": 735,
+  "steps": [
+    {
+      "cmd": [
+        "@/audio/experiments/expM/venv-cuda/Scripts/python.exe",
+        "-B",
+        "@/research/voice-duplex/experiments/expQ-controller-distill/fit.py"
+      ]
+    }
+  ]
+}

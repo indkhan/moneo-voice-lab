@@ -1,0 +1,15 @@
+{
+  "name": "expQ-q1-01-gpu-head",
+  "why": "Screen eight loaded expJ Nemotron cells with the fp32 head on CUDA.",
+  "expected_minutes": 20,
+  "steps": [
+    {
+      "cmd": [
+        "@/audio/experiments/expM/venv-cuda/Scripts/python.exe",
+        "-B",
+        "@/research/voice-duplex/experiments/expQ-controller-distill/controls.py",
+        "head-gpu"
+      ]
+    }
+  ]
+}

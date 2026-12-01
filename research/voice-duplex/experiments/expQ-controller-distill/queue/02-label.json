@@ -1,0 +1,14 @@
+{
+  "name": "expQ-q1-02-label",
+  "why": "Lock the eligible expP teacher after both upstream probes, then cache matched train-only logits and causal mels.",
+  "expected_minutes": 130,
+  "steps": [
+    {
+      "cmd": [
+        "@/audio/experiments/expM/venv-cuda/Scripts/python.exe",
+        "-B",
+        "@/research/voice-duplex/experiments/expQ-controller-distill/label.py"
+      ]
+    }
+  ]
+}
