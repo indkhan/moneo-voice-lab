@@ -667,3 +667,23 @@ Threshold 0.5, 160 episodes per kind:
 **`head` is confirmed** on every frozen criterion. Both fine-tunes beat the released weights on a person never used for training or selection. `full` is slightly better than `head` on every column here. Its only failure remains the early stops at -40 dB echo on the SAPI probe (LOG 37). The test contributor is now spent for expP selection.
 
 Next: put `head` into the live call (expJ) with real loopback echo. Run a second `full` fine-tune with echo-only and low-echo episodes, and select it on early stops using dev data only. These findings have not been independently re-checked.
+
+## 39. The controller in the live call: first software replays (2026-12-01)
+
+expJ now has an optional echo-aware barge-in: `live_call.py ... --controller released|head`, implemented in `overlap.py`. While a reply plays, energy on the microphone only marks an overlap. The reply is cut only when the RightNow controller's P(STOP) reaches 0.5. The controller reads the microphone and the call's own output frames, and runs on a worker thread on CPU (4 threads). The default path is unchanged and the 14 unit tests pass.
+
+The new `replay --overlap` fixture uses Microsoft David as the caller. After 500 ms of the grocery reply it says a backchannel, and 2 s later the transport question. It passes only if the backchannel is talked through, the question cuts the reply, and all three answers are correct. Echo is software (`--echo-db`, call output mixed into the microphone 40 ms late). The CPU was shared with the expP run-2 data loader. Each cell is a single run.
+
+| Barge-in | Mm-hmm | Okay | Yeah | Right | Passed |
+|---|---|---|---|---|---|
+| energy (today) | ✗ ✗ | ✗ ✗ | ✗ ✗ | ✗ ✗ | 0/8 |
+| released controller | ✗ ✓ | ✓ ✓ | ✗ ✓ | ✗ ✓ | 5/8 |
+| `head` | ✓ ✗ | ✓ ✓ | ✓ ✓ | ✓ ✓ | 7/8 |
+
+(no echo / -30 dB echo)
+
+- Passing runs cut the reply 160–700 ms after the question began.
+- **CPU speed is now the bottleneck.** The probe needed 40–52 ms per 80 ms step on an idle CPU (LOG 34). Here it took a median 60–157 ms per step and up to 772 ms at p95. Decisions fell behind real time. Batching the backlog keeps the streaming state exact, but decision lag reached p95 0.3–1 s, with outliers to 10 s. A step must finish in under 80 ms on the loaded laptop for this to work live. That makes W7 (shrink the controller) or GPU inference a prerequisite, not "later".
+- "Mm-hmm" is the weakest backchannel for every arm. The SAPI probe already showed 10–12 of 12 stops for it in every arm (LOG 37). Real human "mm-hmm" has not been tested.
+
+Next: the hardware run with `--hardware --mix-mic` (real speaker-to-microphone echo). Measure controller speed on an idle CPU and on the GPU. Add "mm-hmm"-type nasal backchannels to training. Not independently re-checked.

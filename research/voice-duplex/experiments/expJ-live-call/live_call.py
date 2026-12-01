@@ -9,7 +9,7 @@ from time import perf_counter, sleep
 from amount_audit import audit_amounts
 from audio import NemotronRecognizer, Wasapi, list_devices, recognizer, speak
 from call import Call, FRAME_MS, PHRASINGS
-from replay import Replay, measure, pace
+from replay import OverlapReplay, Replay, measure, pace
 
 NEMOTRON_NAME = "nemotron-3.5-asr-streaming-0.6b"
 NEMOTRON_PATH = Path.home() / "moneo-voice-tests" / "models" / NEMOTRON_NAME / f"{NEMOTRON_NAME}-Q8_0.gguf"
@@ -52,7 +52,24 @@ def hardware(call, args, replay=None, history=None):
     return device
 
 
+def run_overlap_replay(call, args):
+    replay, history = OverlapReplay(call, args.interrupt_after_ms, args.echo_db, args.mix_mic, args.backchannel), []
+    if args.hardware:
+        hardware(call, args, replay, history)
+    else:
+        pace(replay, perf_counter() + 45, lambda: pump(call, history))
+    pump(call, history)
+    summary = replay.verify(history)[0]
+    summary.update(backchannel=args.backchannel, controller=call.controller.stats() if call.controller else None, echo_db=args.echo_db,
+                   mix_mic=args.mix_mic, hardware=args.hardware, finished=replay.finished)
+    log(summary)
+    if summary["failures"] or not replay.finished:
+        raise RuntimeError("The overlap replay failed. See the overlap_replay_failed event.")
+
+
 def run_replay(call, args):
+    if args.overlap:
+        return run_overlap_replay(call, args)
     replay, history = Replay(call, args.interrupt_after_ms), []
     decode = recognizer(args.audit_model, args.download_model) if args.audit_amounts else None
     device = None
@@ -96,6 +113,10 @@ def main():
     replay.add_argument("--audit-amounts", action="store_true", help="decode finance totals offline after replay")
     replay.add_argument("--audit-model", default="small.en", help="offline output recognizer name or local path")
     replay.add_argument("--interrupt-after-ms", type=int, default=500, help="grocery output before fixture interruption")
+    replay.add_argument("--overlap", action="store_true", help="backchannel then floor-take over the first reply")
+    replay.add_argument("--echo-db", type=float, help="--overlap: mix the call's own output into the mic at this level")
+    replay.add_argument("--backchannel", default="Mm-hmm.", help="--overlap: what the fixture says over the reply")
+    replay.add_argument("--mix-mic", action="store_true", help="--overlap --hardware: add the real microphone to the fixture")
     for mode in (live, replay):
         mode.add_argument("--asr", choices=("whisper", "nemotron"), default="whisper",
                           help="endpoint Whisper or streaming Nemotron 3.5")
@@ -107,6 +128,9 @@ def main():
         mode.add_argument("--model", help="Whisper model name/path or local Nemotron GGUF path")
         mode.add_argument("--download-model", action="store_true", help="allow Whisper model downloads on startup")
         mode.add_argument("--threshold", type=float, default=0.009, help="voice RMS threshold, 0 to 1")
+        mode.add_argument("--controller", help="echo-aware barge-in: released, head, or a path to expP controller weights")
+        mode.add_argument("--controller-threshold", type=float, default=0.5, help="P(STOP) that cuts a playing reply")
+        mode.add_argument("--controller-threads", type=int, default=4, help="CPU threads for the controller")
     args = parser.parse_args()
     if args.mode == "devices":
         list_devices()
@@ -128,7 +152,12 @@ def main():
             stream_recognize = NemotronRecognizer(args.model or NEMOTRON_PATH)
         else:
             recognize = recognizer(args.model or "tiny.en", args.download_model)
-        call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize)
+        controller = None
+        if args.controller:
+            from overlap import OverlapController
+            controller = OverlapController(args.controller, args.controller_threshold, args.controller_threads)
+        call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize,
+                    controller=controller)
         if args.mode == "live":
             hardware(call, args)
         else:
@@ -141,6 +170,9 @@ def main():
     finally:
         if call:
             call.close()
+            if call.controller is not None:
+                log({"event": "controller_stats", **call.controller.stats()})
+                call.controller.close()
         if stream_recognize is not None:
             stream_recognize.close()
     return 0

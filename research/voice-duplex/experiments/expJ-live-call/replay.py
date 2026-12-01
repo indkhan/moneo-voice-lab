@@ -152,3 +152,83 @@ def measure(replay, endpoints, cut, frames, min_score):
             "correlation": best[2], "render_to_capture_ms": ms(best[0] - tail[0][0]),
         },
     }
+
+
+BACKCHANNEL = "Mm-hmm."
+
+
+class OverlapReplay(Replay):
+    """Backchannel, then a floor-take, over the first reply. For the echo-aware controller (overlap.py).
+
+    The fixture says "Mm-hmm." after `interrupt_after_ms` of grocery output and the transport question 2 s later.
+    Expected: the backchannel is talked through, the question cuts the reply. `echo_db` mixes the call's own output
+    back into the microphone 40 ms late (software echo); `mix_mic` adds the real microphone (hardware echo and room).
+    """
+
+    def __init__(self, call, interrupt_after_ms=500, echo_db=None, mix_mic=False, backchannel=BACKCHANNEL):
+        super().__init__(call, interrupt_after_ms)
+        self.backchannel = clip(backchannel)
+        self.floor_after_ms = interrupt_after_ms + 2_000
+        self.echo_gain = None if echo_db is None else 10 ** (echo_db / 20)
+        self.echo = deque([SILENCE, SILENCE], maxlen=2)
+        self.mix_mic = mix_mic
+        self.backchannel_at = self.floor_at = None
+
+    def step(self, mic, at):
+        pcm, ended = self.input.popleft() if self.input else (SILENCE, None)
+        if ended is not None:
+            self.input_ends[ended] = at
+        x = np.frombuffer(pcm, "<i2").astype(np.float32)
+        if self.echo_gain is not None:
+            x = x + self.echo_gain * np.frombuffer(self.echo[0], "<i2").astype(np.float32)
+        if self.mix_mic and mic:
+            x = x + np.frombuffer(mic, "<i2").astype(np.float32)[: len(x)]
+        output, turn = self.call.step(np.clip(x, -32768, 32767).astype("<i2").tobytes(), at)
+        self.echo.append(output)
+        if turn is not None:
+            self.rendered[turn].append((at, output))
+            played = len(self.rendered[1]) * FRAME_MS
+            if turn == 1 and played == self.interrupt_after_ms:
+                self.backchannel_at = at
+                self.input.extend((frame, None) for frame in self.backchannel)
+            elif turn == 1 and played == self.floor_after_ms:
+                self.floor_at = at
+                self.queue_clip()
+        elif self.last_turn == 2:
+            self.queue_clip(lead_frames=20)
+        elif self.last_turn == 3:
+            self.done_at = at + 0.4
+        self.last_turn = turn
+        self.finished = self.done_at is not None and at >= self.done_at
+        return output
+
+    def verify(self, events):
+        replies = [event for event in events if event["event"] == "reply"]
+        facts = [(r["turn"], r["tool"], r.get("category"), r.get("month"), r.get("amount_cents")) for r in replies]
+        cuts = [event for event in events if event["event"] == "barge_in"]
+        failures = []
+        if facts != [(1, "sum_spending", "groceries", "November", 5_240), (2, "sum_spending", "transport", "November", 1_820),
+                     (3, "refused_write", None, None, None)]:
+            failures.append(f"wrong replies: {facts}")
+        if self.backchannel_at is None or self.floor_at is None:
+            failures.append("the first reply ended before both fixture events were injected")
+        early = [c for c in cuts if self.floor_at is None or c["at"] < self.floor_at]
+        if early:
+            failures.append(f"reply cut before the floor-take (backchannel or echo): {early}")
+        floor_cuts = [c for c in cuts if c["turn"] == 1 and self.floor_at is not None and c["at"] >= self.floor_at]
+        if len(floor_cuts) != 1:
+            failures.append(f"expected one cut by the floor-take, got {cuts}")
+        if [event["turn"] for event in events if event["event"] == "output_end"] != [2, 3]:
+            failures.append("the replacement answer and refusal should play all the way through")
+        cut = floor_cuts[0] if floor_cuts else None
+        endpoints = {event["turn"]: event["last_voiced_at"] for event in events if event["event"] == "endpoint"}
+        summary = {
+            "event": "overlap_replay_passed" if not failures else "overlap_replay_failed",
+            "failures": failures,
+            "talked_through": sum(event["event"] == "talked_through" for event in events),
+            "overlap_events": sum(event["event"] == "overlap" for event in events),
+            "floor_onset_to_cut_ms": None if cut is None else ms(cut["at"] - self.floor_at),
+            "end_to_render_ms": {turn: ms(frames[0][0] - endpoints[turn]) for turn, frames in self.rendered.items()
+                                 if turn in endpoints},
+        }
+        return summary, endpoints, cut
