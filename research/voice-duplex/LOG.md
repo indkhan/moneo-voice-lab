@@ -736,3 +736,15 @@ Run `20261201-run3`, frozen in the expP README ("Run 3"). Changes from run 2: 50
 - **The device decides between them.** Both are added to the live call (`--controller head-r3|full-r3`). The double-talk device capture compares `head-r3` and `full-r3` on the real laptop path, where the probe's dry echo does not occur (LOG 41).
 
 Not independently re-checked.
+
+## 43. `head` on the GPU keeps real time in the loaded live call (2026-12-02)
+
+expQ control Q1-2 (queue job `expQ-q1-01-gpu-head`). It used the same 8-cell software overlap replay as LOG 40: Nemotron Q8_0 on 4 CPU threads, run-1 `head` in fp32 on CUDA (RTX 3050), timings including host and device transfers. The GPU was otherwise idle; expQ labelling had not started.
+
+- **6/8 cells passed.** Both "Mm-hmm" cells failed, as expected for `head` (LOG 37, 42). Successful cuts came 160–420 ms after the question began.
+- **Step time:** median 31–34 ms, p95 41–62 ms.
+- **Decision lag:** p95 41–64 ms. Compare the CPU int8 control at 0.2–6.5 s (LOG 40).
+- **Gates:** the decision-lag gate (< 80 ms) is met. The student's worker gate (< 30 ms p95) is not, but that gate targets the CPU student.
+- **Conclusion:** on a laptop with this GPU, the full controller is usable in the live call now. The CPU-only baseline still needs the distilled student (expQ Q1-3).
+
+Receipts are in `audio/experiments/expQ/q1/controls/head-gpu/`. Not independently re-checked.
