@@ -769,3 +769,27 @@ Ladder Q1 ran on the GPU queue. Teacher `head-r3`; 32,000 labelled train episode
   - If Q2 still fails on new voices, the next step is distillation on public multi-speaker speech labelled only by the teacher.
 
 Not independently re-checked.
+
+## 45. expQ Q2: a 138k-parameter student beats its teacher on new voices (2026-12-02)
+
+Q2 was frozen in the expQ README before labelling. Its data adds 96,000 episodes in which every train voice clip is also played at speeds from 0.88× to 1.12× before the teacher (`head-r3`) labels it, for 128,000 episodes in total. It trained four transformer sizes for 16 epochs with cosine learning-rate decay, choosing the (epoch, threshold) pair on dev. Labelling took 41 min and training 3.1 h on the RTX 3050.
+
+- **Dev.** Three of the four arms qualified. The 503k arm did not.
+
+  | Arm | Parameters | Threshold | Floor caught ≤700 ms | Backchannels talked through | Early or false stops |
+  |---|---|---|---|---|---|
+  | `transformer64-l2` | 138k | 0.5 | 151 | 114 | 0 |
+  | `transformer64` | 238k | 0.5 | 154 | 131 | 0 |
+  | `transformer128` | 866k | 0.4 | 151 | 109 | 0 |
+
+- **SAPI probe (unseen voices).** All three passed every gate. The lock rule takes the smallest, **`transformer64-l2` (138,276 parameters)**. Compared with its teacher `head-r3` (LOG 42):
+  - Floor-takes caught: **48/48 in all six conditions**, against 26–47 for the teacher.
+  - Backchannels talked through: 44/48 without echo (teacher 30) and 41–47/48 with echo (teacher 23–29).
+  - Echo-only, early and late stops: 0, as for the teacher.
+  - Highest echo-only P(STOP): 0.04, against the teacher's 0.21.
+  - Stops on "mm-hmm", "right" and "yeah": 0/12 each.
+  - Remaining weak spots: it stops on 4/12 "okay" and 29/48 backchannels at -12 dB caller level.
+- **Why the student can beat its teacher here.** The loss mixes hard labels with the teacher's soft targets, and the hard labels override the teacher on nasal backchannels. The speed-perturbed data makes the SAPI voices less novel to the student. The SAPI probe was also used to choose between the three dev-qualified arms, so it is now a selection set, not a held-out estimate.
+- **Held-out check, running now.** The loaded timed financial replay (proposal gates: p95 step under 30 ms on ≤ 2 threads, decision lag under 80 ms, no wrong or stale amounts) runs 5 repeats × 8 cells against `head-r3`. Its results go into LOG 46.
+
+Not independently re-checked.

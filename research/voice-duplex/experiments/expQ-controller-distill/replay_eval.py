@@ -27,7 +27,7 @@ def capture(folder, weights, word, echo):
     ctl = call = None
     events = []
     try:
-        cls = OverlapController if weights == "head" else ExperimentController
+        cls = ExperimentController if weights.startswith(("student:", "head-gpu", "head-int8")) else OverlapController
         ctl = cls(weights, threads=2)
         call = Call(None, speak, stream_recognize=asr, controller=ctl)
         replay = OverlapReplay(call, echo_db=echo, backchannel=word)
@@ -93,28 +93,31 @@ def audit(folder, decode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("capture", "audit"))
+    parser.add_argument("--run", default="q1", help="q1 (lock.json in q1) or q2 (README Q2 lock)")
+    parser.add_argument("--incumbent", default="head", help="expJ controller name to compare against")
     args = parser.parse_args()
-    lock = json.loads((RUN / "lock.json").read_text())
+    run = RUN if args.run == "q1" else RUN.parent / args.run
+    lock = json.loads((run / "lock.json").read_text())
     if not lock["arm"]:
         raise RuntimeError("No dev-qualified student")
-    path = RUN / "fit" / (lock["arm"] + ".pt")
+    path = run / "fit" / lock.get("export", lock["arm"] + ".pt")
     if sha(path) != lock["sha"]:
         raise RuntimeError("Locked export changed")
     os.environ["HF_HOME"] = str(Path.home() / ".cache" / "huggingface")
     decode = recognizer("small.en", False) if args.phase == "audit" else None
-    base = RUN / "financial" / lock["sha"]
+    base = run / "financial" / lock["sha"]
     save_json(base / f"{args.phase}-environment.json", receipt())
     for repeat in range(5):
         for i, word in enumerate(WORDS):
             for j, echo in enumerate((None, -30)):
                 index = 2 * i + j
-                arms = ["head", "student"]
+                arms = [args.incumbent, "student"]
                 if (index + repeat) % 2:
                     arms.reverse()
                 for arm in arms:
                     folder = base / f"r{repeat}-c{index}-{arm}"
                     if args.phase == "capture" and not (folder / "call.json").exists():
-                        capture(folder, "head" if arm == "head" else f"student:{path}", word, echo)
+                        capture(folder, arm if arm == args.incumbent else f"student:{path}", word, echo)
                     elif args.phase == "audit" and not (folder / "audit.json").exists():
                         audit(folder, decode)
 
