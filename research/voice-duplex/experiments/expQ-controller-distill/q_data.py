@@ -116,3 +116,31 @@ def pool_digest(pools):
             digest.update(wave.tobytes())
         digests[f"{split}/{role}"] = digest.hexdigest()
     return digests
+
+
+class AugMixtures(Mixtures):
+    """Q2: every train voice clip (assistant, floor-take, real request, backchannel incl. nasal) also appears at four
+    speed/pitch factors, 0.88-1.12 (Kaldi-style speed perturbation by resampling), so the student hears 5x the
+    apparent speakers. The teacher labels the perturbed audio, so labels stay consistent. Recorded echo pairs and the
+    dev set are untouched."""
+
+    FACTORS = ((25, 22), (50, 47), (47, 50), (22, 25))  # up/down: 0.88x, 0.94x, 1.06x, 1.12x speed
+
+    def __init__(self, base, split):
+        super().__init__(base, split)
+        from scipy.signal import resample_poly
+
+        def widen(clips):
+            out = list(clips)
+            for up, down in self.FACTORS:
+                out += [resample_poly(x, up, down).astype(np.float32) for x in clips]
+            return out
+
+        for role in ("assistant", "floor", "human", "backchannel"):
+            self.base[split, role] = widen(self.base[split, role])
+        for role in ("assistant", "floor", "human"):
+            self.nasal[split, role] = self.base[split, role]
+        self.nasal[split, "backchannel"] = widen(self.nasal[split, "backchannel"])
+        self.silent = self.base.copy()
+        for kind in ("floor", "human"):
+            self.silent[split, kind] = [np.broadcast_to(np.float32(0.), x.shape) for x in self.base[split, kind]]

@@ -18,7 +18,12 @@ ARMS = {
     "gru128": (64, 128),
     "gru256": (128, 256),
     "transformer128": (32, 128),
+    # Q2 (README): smaller causal transformers, 4 layers, 4 heads, 64 decision frames of history.
+    "transformer96": (32, 96),
+    "transformer64": (32, 64),
+    "transformer64-l2": (32, 64),
 }
+LAYERS = {"transformer64-l2": 2}
 
 
 def correlations(mels, previous=None):
@@ -45,8 +50,8 @@ class Student(nn.Module):
         self.mel = StreamingMel(fb)
         self.proj = nn.Linear(128, proj)
         self.mix = nn.Linear(16 * proj + 17, width)
-        self.transformer = arm == "transformer128"
-        self.temporal = (CausalTransformer(width, 4, 4, 64) if self.transformer else
+        self.transformer = arm.startswith("transformer")
+        self.temporal = (CausalTransformer(width, LAYERS.get(arm, 4), 4, 64) if self.transformer else
                          nn.GRU(width, width, 2, batch_first=True))
         self.head = nn.Linear(width, 4)
 
