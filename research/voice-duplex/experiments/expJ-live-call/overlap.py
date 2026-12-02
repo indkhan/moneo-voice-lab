@@ -21,7 +21,9 @@ ROOT = Path(__file__).resolve().parents[4]
 REPO = ROOT / "audio" / "experiments" / "expM" / "hf" / "RightNowAI-duplex-v0"
 REVISION = "559402811c93894cdf7f4ddcebf7f5061bc61daa"
 EXPP_RUNS = ROOT / "audio" / "experiments" / "expP" / "runs"
-NAMED = {"head": EXPP_RUNS / "20261130T202415Z" / "head" / "best.pt"}
+NAMED = {"head": EXPP_RUNS / "20261130T202415Z" / "head" / "best.pt",  # run 1, promoted (LOG 37-38)
+         "head-r3": EXPP_RUNS / "20261201-run3" / "head-r3" / "best.pt",  # run 3, promoted (LOG 42)
+         "full-r3": EXPP_RUNS / "20261201-run3" / "full-r3" / "best.pt"}  # run 3, not promoted: device-test candidate
 STEP_FRAMES = 4  # 4 x 20 ms call frames = one 80 ms controller frame
 
 

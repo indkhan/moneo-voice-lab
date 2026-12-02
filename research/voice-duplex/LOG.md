@@ -713,3 +713,26 @@ Run `20261201-run2`, frozen in the expP README ("Run 2"). Two `full` arms traine
 - **Relevance on this laptop is limited.** The probe's echo is a dry 40 ms copy. On this laptop, Windows capture processing leaves echo near the noise floor (expQ README). Tuning to the probe's dry echo would fit the probe rather than the device, so no run 4 targets it. The double-talk device capture decides instead.
 
 Not independently re-checked.
+
+## 42. expP run 3: hummed backchannels and real laptop echo; `head-r3` promoted (2026-12-02)
+
+Run `20261201-run3`, frozen in the expP README ("Run 3"). Changes from run 2: 500 extra hummed or nasal backchannels (Phonon), and 25% of training episodes built from the recorded laptop echo pairs. `head-r3` trained for 30 min. `full-r3` trained for 120 min with run 2's `full-mixw` settings. Both started from the released weights.
+
+| SAPI probe, threshold 0.5 | `head` (run 1) | `head-r3` | `full-r3` |
+|---|---|---|---|
+| No echo: backchannels talked through / floor caught | 30 / 45 | 30 / 46 | 30 / **48** |
+| Floor caught at -20 / -30 / -40 dB echo | 25 / 44 / 43 | 26 / 43 / 43 | **48 / 48 / 48** |
+| Echo-only stops; late stops after a backchannel (LOG 41) | 0; 0 | 0; 0 | 0; **3** (at -40 dB) |
+| "mm-hmm" stopped, no echo (of 12) | 10 | 7 | **1** |
+| "okay" stopped, no echo (of 12) | 5 | 7 | 12 |
+| Dev objective (run 1's) | 194 | 197 | 235 |
+
+- **`head-r3` passes every bar and beats `head` on dev (197 vs 194), so it is promoted.** The gain is small: "mm-hmm" stops fell from 10 to 7. Under expQ's frozen teacher lock, it becomes the teacher (`q_data.lock_teacher` reads these results when the label job starts).
+- **`full-r3` is the strongest listener so far, but is not promoted.**
+  - It caught 48/48 floor-takes in every condition, including -20 dB echo, where `head` catches 25.
+  - The nasal data fixed "mm-hmm": 1 stop in 12, down from 12.
+  - It fails only the zero bar, with 3 late stops at the probe's dry -40 dB echo, down from 9–10 in run 2.
+  - It now stops on every "okay". "Okay" is genuinely ambiguous: it can be agreement, or the start of a floor-take ("okay, so…").
+- **The device decides between them.** Both are added to the live call (`--controller head-r3|full-r3`). The double-talk device capture compares `head-r3` and `full-r3` on the real laptop path, where the probe's dry echo does not occur (LOG 41).
+
+Not independently re-checked.
