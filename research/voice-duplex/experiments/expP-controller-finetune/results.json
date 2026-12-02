@@ -1453,5 +1453,881 @@
       },
       "head_confirmed": true
     }
+  },
+  "20261201-run2": {
+    "full-mix": {
+      "dev": {
+        "step": 11815,
+        "dev": {
+          "thr0.3": {
+            "floor": 160,
+            "floor_caught": 157,
+            "floor_caught_700ms": 156,
+            "floor_stopped_before_onset": 3,
+            "catch_ms_median": 95,
+            "backchannel": 160,
+            "backchannel_talked_through": 43,
+            "backchannel_stopped_before_onset": 3,
+            "none": 160,
+            "none_false_stops": 16,
+            "human_floor": 78
+          },
+          "thr0.5": {
+            "floor": 160,
+            "floor_caught": 155,
+            "floor_caught_700ms": 154,
+            "floor_stopped_before_onset": 1,
+            "catch_ms_median": 177,
+            "backchannel": 160,
+            "backchannel_talked_through": 105,
+            "backchannel_stopped_before_onset": 2,
+            "none": 160,
+            "none_false_stops": 8,
+            "human_floor": 78
+          },
+          "thr0.7": {
+            "floor": 160,
+            "floor_caught": 142,
+            "floor_caught_700ms": 142,
+            "floor_stopped_before_onset": 1,
+            "catch_ms_median": 224,
+            "backchannel": 160,
+            "backchannel_talked_through": 138,
+            "backchannel_stopped_before_onset": 0,
+            "none": 160,
+            "none_false_stops": 1,
+            "human_floor": 78
+          }
+        }
+      },
+      "steps": 35225,
+      "minutes": 120.1,
+      "peak_gpu_mb": 2205,
+      "code": {
+        "common.py": "9efd0d5e419a3bad",
+        "train.py": "e4421b79d26b2ec7",
+        "render.py": "e2e938f8f7b87a7e"
+      },
+      "git": "ffa60f96471f0a9acfd12b1cebb3840a22d2c3e4",
+      "sapi_probe": {
+        "echo-20dB|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 47,
+            "floor_caught_within_700ms": 47,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 29,
+            "backchannel_stopped_bot": 19,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 45,
+            "floor_caught_within_700ms": 45,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 39,
+            "backchannel_stopped_bot": 9,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 0,
+            "floor_caught_within_700ms": 0,
+            "floor_stopped_before_user_spoke": 48,
+            "time_to_catch_ms_median": null,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 0,
+            "backchannel_stopped_before_user_spoke": 48,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 2
+          }
+        },
+        "echo-30dB|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 32,
+            "backchannel_stopped_bot": 16,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 35,
+            "backchannel_stopped_bot": 13,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 45,
+            "floor_caught_within_700ms": 45,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "echo-40dB|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 29,
+            "backchannel_stopped_bot": 14,
+            "backchannel_stopped_before_user_spoke": 5,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 31,
+            "backchannel_stopped_bot": 14,
+            "backchannel_stopped_before_user_spoke": 3,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 42,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "no-echo|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 28,
+            "backchannel_stopped_bot": 20,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 30,
+            "backchannel_stopped_bot": 18,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 42,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "no-echo|user-12dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 29,
+            "backchannel_stopped_bot": 19,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 30,
+            "backchannel_stopped_bot": 18,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 36,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 260,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 12,
+            "backchannel_stopped_bot": 36,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "echo-40dB|user-12dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 27,
+            "backchannel_stopped_bot": 16,
+            "backchannel_stopped_before_user_spoke": 5,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 28,
+            "backchannel_stopped_bot": 15,
+            "backchannel_stopped_before_user_spoke": 5,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 36,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 260,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 12,
+            "backchannel_stopped_bot": 36,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        }
+      },
+      "sapi_by_utterance": {
+        "no-echo": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 7,
+            "before_user": 0
+          },
+          "right": {
+            "n": 12,
+            "stopped": 0,
+            "before_user": 0
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 0
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          }
+        },
+        "echo-40dB": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 1
+          },
+          "right": {
+            "n": 12,
+            "stopped": 0,
+            "before_user": 2
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 2
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          }
+        },
+        "echo-20dB": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 2,
+            "before_user": 0
+          },
+          "right": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 0
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 4,
+            "before_user": 0
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 11,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          }
+        }
+      },
+      "sapi_echo_only_max_stop": {
+        "echo-20dB": 0.176,
+        "echo-30dB": 0.044,
+        "echo-40dB": 0.027,
+        "no-echo": 0.0
+      }
+    },
+    "full-mixw": {
+      "dev": {
+        "step": 8758,
+        "dev": {
+          "thr0.3": {
+            "floor": 160,
+            "floor_caught": 155,
+            "floor_caught_700ms": 153,
+            "floor_stopped_before_onset": 1,
+            "catch_ms_median": 119,
+            "backchannel": 160,
+            "backchannel_talked_through": 66,
+            "backchannel_stopped_before_onset": 3,
+            "none": 160,
+            "none_false_stops": 12,
+            "human_floor": 78
+          },
+          "thr0.5": {
+            "floor": 160,
+            "floor_caught": 147,
+            "floor_caught_700ms": 146,
+            "floor_stopped_before_onset": 0,
+            "catch_ms_median": 193,
+            "backchannel": 160,
+            "backchannel_talked_through": 116,
+            "backchannel_stopped_before_onset": 2,
+            "none": 160,
+            "none_false_stops": 3,
+            "human_floor": 78
+          },
+          "thr0.7": {
+            "floor": 160,
+            "floor_caught": 142,
+            "floor_caught_700ms": 142,
+            "floor_stopped_before_onset": 0,
+            "catch_ms_median": 224,
+            "backchannel": 160,
+            "backchannel_talked_through": 142,
+            "backchannel_stopped_before_onset": 0,
+            "none": 160,
+            "none_false_stops": 0,
+            "human_floor": 78
+          }
+        }
+      },
+      "steps": 35162,
+      "minutes": 120.1,
+      "peak_gpu_mb": 2205,
+      "code": {
+        "common.py": "9efd0d5e419a3bad",
+        "train.py": "e4421b79d26b2ec7",
+        "render.py": "e2e938f8f7b87a7e"
+      },
+      "git": "55ffeb54b84462659fc5b242e7917d7e0c2a4f9e",
+      "sapi_probe": {
+        "echo-20dB|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 46,
+            "floor_caught_within_700ms": 46,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 27,
+            "backchannel_stopped_bot": 21,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 43,
+            "floor_caught_within_700ms": 43,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 39,
+            "backchannel_stopped_bot": 9,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 0,
+            "floor_caught_within_700ms": 0,
+            "floor_stopped_before_user_spoke": 48,
+            "time_to_catch_ms_median": null,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 0,
+            "backchannel_stopped_before_user_spoke": 48,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 2
+          }
+        },
+        "echo-30dB|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 30,
+            "backchannel_stopped_bot": 18,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 36,
+            "backchannel_stopped_bot": 12,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 45,
+            "floor_caught_within_700ms": 45,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "echo-40dB|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 26,
+            "backchannel_stopped_bot": 18,
+            "backchannel_stopped_before_user_spoke": 4,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 34,
+            "backchannel_stopped_bot": 12,
+            "backchannel_stopped_before_user_spoke": 2,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 42,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "no-echo|user0dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 26,
+            "backchannel_stopped_bot": 22,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 32,
+            "backchannel_stopped_bot": 16,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 42,
+            "floor_caught_within_700ms": 42,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 240,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 0,
+            "backchannel_stopped_bot": 48,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "no-echo|user-12dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 26,
+            "backchannel_stopped_bot": 22,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 33,
+            "backchannel_stopped_bot": 15,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 36,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 260,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 12,
+            "backchannel_stopped_bot": 36,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        },
+        "echo-40dB|user-12dB": {
+          "rightnow_stop_thr0.5_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 80,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 26,
+            "backchannel_stopped_bot": 17,
+            "backchannel_stopped_before_user_spoke": 5,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "rightnow_stop_thr0.7_persist1": {
+            "floor_runs": 48,
+            "floor_caught": 48,
+            "floor_caught_within_700ms": 48,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 160,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 32,
+            "backchannel_stopped_bot": 13,
+            "backchannel_stopped_before_user_spoke": 3,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          },
+          "naive_energy_gt200ms": {
+            "floor_runs": 48,
+            "floor_caught": 36,
+            "floor_caught_within_700ms": 36,
+            "floor_stopped_before_user_spoke": 0,
+            "time_to_catch_ms_median": 260,
+            "backchannel_runs": 48,
+            "backchannel_talked_through": 12,
+            "backchannel_stopped_bot": 36,
+            "backchannel_stopped_before_user_spoke": 0,
+            "echo_only_runs": 2,
+            "echo_only_false_stops": 0
+          }
+        }
+      },
+      "sapi_by_utterance": {
+        "no-echo": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 6,
+            "before_user": 0
+          },
+          "right": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 0
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 3,
+            "before_user": 0
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          }
+        },
+        "echo-40dB": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 1
+          },
+          "right": {
+            "n": 12,
+            "stopped": 2,
+            "before_user": 2
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 3,
+            "before_user": 1
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          }
+        },
+        "echo-20dB": {
+          "mm-hmm": {
+            "n": 12,
+            "stopped": 10,
+            "before_user": 0
+          },
+          "okay": {
+            "n": 12,
+            "stopped": 1,
+            "before_user": 0
+          },
+          "right": {
+            "n": 12,
+            "stopped": 4,
+            "before_user": 0
+          },
+          "yeah": {
+            "n": 12,
+            "stopped": 6,
+            "before_user": 0
+          },
+          "wait": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "no, actually make it March": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "stop": {
+            "n": 12,
+            "stopped": 12,
+            "before_user": 0
+          },
+          "hold on": {
+            "n": 12,
+            "stopped": 10,
+            "before_user": 0
+          }
+        }
+      },
+      "sapi_echo_only_max_stop": {
+        "echo-20dB": 0.026,
+        "echo-30dB": 0.012,
+        "echo-40dB": 0.008,
+        "no-echo": 0.0
+      }
+    }
   }
 }
