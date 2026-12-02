@@ -815,7 +815,7 @@ Q3 was frozen in the expQ README before labelling. It added 64,000 call-shaped e
   - Backchannels talked through: 48/48 without echo, and 36–48 across the other conditions.
   - Stops on any backchannel word without echo: 0 ("mm-hmm", "okay", "right", "yeah").
   - Echo-only, early and late stops: 0. Highest echo-only P(STOP): 0.04.
-- **Held-out loaded financial replay: every gate passed, so the student is promoted.** The four backchannels were new to every selection: "Sure.", "Got it.", "I see.", "Uh-huh.". Five repeats × 8 cells, matched against `head-r3`, with Nemotron Q8_0 on 4 threads and the controller on 2.
+- **Loaded financial replay: every gate passed, so the student is promoted.** The backchannels were "Sure.", "Got it.", "I see." and "Uh-huh.". They were new to the replay and to the SAPI selection, but all four are in expP's backchannel list, voiced by the 25 Phonon voices in Q1–Q3 training and dev. **Only the voice (SAPI David) was unseen**, not the words. The request and transport-question audio and the call shape are the ones used for development in LOG 46. The 40 calls per arm are 8 fixed audio conditions, each repeated 5 times for timing, not 40 independent calls. Setup: matched against `head-r3`, Nemotron Q8_0 on 4 threads, controller on 2.
 
   | 40 calls each | Q3 student | `head-r3` (CPU) |
   |---|---|---|
@@ -832,4 +832,13 @@ Q3 was frozen in the expQ README before labelling. It added 64,000 call-shaped e
   - The call-shaped dev set still shows stops on backchannels that precede a floor-take.
   - The final held-out test is the device capture: a real person, real speakers and microphone, and double-talk through Windows capture processing (expQ README Q1 step 7, `device.py`).
 
-Not yet independently re-checked. An independent recount of these replay results has been requested.
+**Independently re-checked** (`expQ-controller-distill/REVIEW-log47.md`).
+- Every replay and SAPI number was recounted from the raw call and audit records and matches. All 9 gates are true.
+- Selection was clean: training never reads SAPI or replay data, and the lock was written before the first capture. All 80 captures ran in one session with no reruns.
+- `head-r3`'s 17 failures are all stops on the backchannel itself, not CPU lag. That is its known weakness (LOG 42), so it is a weak baseline.
+- The review corrected the held-out wording above.
+- It also found gate weaknesses in `score_replay.py` that do not change this outcome:
+  - It keeps the incumbent's passing cells from this run, not LOG 39's seven.
+  - Missing audits count as zero wrong amounts; the "verified" gate covers that.
+  - The capture step skips runs that already have a result, so a rerun could hide a failure.
+- "Zero echo-only stops" in the SAPI probe rests on only 12 runs.
