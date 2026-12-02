@@ -8,8 +8,12 @@ class ExperimentController(OverlapController):
         if weights.startswith("student:"):
             from q_model import load_export
 
+            # Q2 students lose STOP when the caller's request is in context; a reset at each reply fixed "Mm-hmm"
+            # but not "Okay" (LOG 46). Q3 trains with that context instead, so no reset by default.
+            self.reset_on_reply = weights.startswith("student:") and "+reset" in weights
+            weights = weights.replace("+reset", "")
             self.device = self.torch.device("cpu")
-            self.student = load_export(weights.removeprefix("student:"))
+            self.student = load_export(weights.removeprefix("student:").replace("+reset", ""))
         else:
             super().configure("head", load_student, load_controller)
             if weights == "head-gpu":

@@ -25,9 +25,14 @@ NAMED = {"head": EXPP_RUNS / "20261130T202415Z" / "head" / "best.pt",  # run 1, 
          "head-r3": EXPP_RUNS / "20261201-run3" / "head-r3" / "best.pt",  # run 3, promoted (LOG 42)
          "full-r3": EXPP_RUNS / "20261201-run3" / "full-r3" / "best.pt"}  # run 3, not promoted: device-test candidate
 STEP_FRAMES = 4  # 4 x 20 ms call frames = one 80 ms controller frame
+RESET = object()  # queue marker: clear the streaming state before the next frame
 
 
 class OverlapController:
+    # RightNow keeps the whole call in its 10-30 s context. Small students trained on episodes that start inside an
+    # assistant reply (expQ) set this to True: their state restarts at each reply (LOG 46).
+    reset_on_reply = False
+
     def __init__(self, weights="released", threshold=0.5, threads=4):
         sys.path.insert(0, str(REPO))
         import torch
@@ -80,6 +85,13 @@ class OverlapController:
             self.jobs.put((b"".join(self.mic), b"".join(self.own), at))
             self.mic, self.own = [], []
 
+    def start_reply(self):
+        """Called on the audio thread when a reply starts playing."""
+        if self.reset_on_reply:
+            if self.mic:  # finish the partial 80 ms frame first, so later frames stay aligned
+                self.mic, self.own = [], []
+            self.jobs.put(RESET)
+
     def take_stop(self, since):
         """Return the time of a STOP decision for audio captured at or after `since`, once."""
         with self.lock:
@@ -106,13 +118,21 @@ class OverlapController:
                     jobs = [self.jobs.get(timeout=0.2)]
                 except Empty:
                     continue
+                if jobs[0] is RESET:
+                    self.reset()
+                    continue
                 # Behind real time: run the whole backlog as one multi-frame step. Every frame is still
                 # seen in order, so the streaming state stays exact; only the decision arrives later.
+                reset_after = False
                 while len(jobs) < 8:
                     try:
-                        jobs.append(self.jobs.get_nowait())
+                        job = self.jobs.get_nowait()
                     except Empty:
                         break
+                    if job is RESET:  # run the backlog before the marker, then reset; frames after it wait
+                        reset_after = True
+                        break
+                    jobs.append(job)
                 self.batched += len(jobs) > 1
                 mic = b"".join(j[0] for j in jobs)
                 own = b"".join(j[1] for j in jobs)
@@ -126,6 +146,8 @@ class OverlapController:
                     if hits:
                         self.stop_at = hits[0]
                         self.p_stop = max(float(row[self.stop_index]) for row in p)
+                if reset_after:
+                    self.reset()
 
     def stats(self):
         q = lambda xs, f: round(float(np.percentile(xs, f)), 1) if xs else None

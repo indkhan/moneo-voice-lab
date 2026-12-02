@@ -793,3 +793,14 @@ Q2 was frozen in the expQ README before labelling. Its data adds 96,000 episodes
 - **Held-out check, running now.** The loaded timed financial replay (proposal gates: p95 step under 30 ms on ≤ 2 threads, decision lag under 80 ms, no wrong or stale amounts) runs 5 repeats × 8 cells against `head-r3`. Its results go into LOG 46.
 
 Not independently re-checked.
+
+## 46. The Q2 student is fast enough but fails the live call without echo (2026-12-02)
+
+expQ held-out loaded financial replay of the locked Q2 student (`transformer64-l2`, 138k parameters) against `head-r3`. Five repeats × 8 cells (four backchannels × no echo / -30 dB), Nemotron Q8_0 on 4 CPU threads, controller on 2 threads.
+- **Latency passed by a wide margin.** Student step p95 was under 15.9 ms in every run (median 3.9 ms), and decision lag p95 under 16.4 ms. `head-r3` on CPU took 92 ms per step (median of per-run p95) with lag up to 2.5 s.
+- **Behaviour failed.** The student passed 20/20 echo cells and 0/20 no-echo cells. Without echo it talked through the transport question, so 20 runs kept playing stale grocery amounts. `head-r3` passed 36/40.
+- **Cause: the call shape, not the model or the adapter.** Offline, streaming and full-sequence outputs are identical. The live controller's 5 s window still holds the caller's own request from just before the reply. Training episodes always start inside a reply, and in this replay that context drops P(STOP) on the question from 0.67 to 0.43 without echo. The SAPI probe has the same single-event shape as training, which is why it passed (LOG 45).
+- **A reset at reply start is not the fix.** It made "Mm-hmm" pass and "Okay" fail.
+- **Q3 trains on call-shaped episodes instead.** 70% begin with the caller's request, and backchannel-then-floor-take sequences are included (expQ README "Q3"). It is queued on the GPU. Because this replay has now been used for development, Q3's replay uses four new backchannels, and the device capture is the final held-out test.
+
+Not independently re-checked.

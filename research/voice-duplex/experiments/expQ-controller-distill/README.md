@@ -77,3 +77,25 @@ For the 300-pair challenge accept consecutive seeds only when echo is present an
 - Every dev-qualified arm runs the SAPI probe. The SAPI gates are those of the proposal: zero echo-only and early stops, ≥30/48 backchannels and ≥44/48 floor-takes with no echo, and ≥24/48 floor-takes at -20 dB.
 - Lock rule: the smallest arm that passes SAPI. This makes SAPI a selection set too, so the loaded timed financial replay (proposal gates: p95 step < 30 ms on ≤ 2 threads, decision lag < 80 ms, amounts) is the held-out check that decides promotion.
 - If no arm passes SAPI, the next step is distillation on public multi-speaker speech labelled only by the teacher (LOG 44).
+
+## Q2 held-out replay and Q3 (frozen 2026-12-02, before labelling Q3)
+
+**Q2 replay gate: failed (`replay-score.json`).** 40 matched runs against `head-r3` with Nemotron on 4 threads and the controller on 2.
+- **Speed passed easily:** student step p95 under 15.9 ms in every run (median 3.9 ms), decision lag p95 under 16.4 ms. The `head-r3` CPU path took 92 ms and 138 ms (medians of per-run p95) and lagged up to 2.5 s.
+- **It passed every cell with -30 dB echo (20/20) and failed every cell without echo (0/20).** In the failed cells it talked through the transport question as if it were a backchannel, so the grocery amounts went on playing (20 stale).
+
+**Cause, found offline with the same SAPI fixtures.**
+- The live controller runs continuously, so its 5 s attention window still holds the caller's own request from just before the reply. Training episodes always begin inside a reply.
+- That prior caller turn lowered P(STOP) on the question, without echo, from 0.67 to 0.43.
+- Streaming and offline outputs are identical (max difference 0.0), so this is the training distribution, not the adapter.
+- A reset of the student's state at each reply start (`student:<path>+reset`) fixed the "Mm-hmm" cell but made the student stop on "Okay".
+- The replay has now been used for development, so it is no longer held out. Q3's replay runs on four new backchannels ("Sure.", "Got it.", "I see.", "Uh-huh."), and the device capture remains the final held-out test.
+
+**Q3.**
+- **Data.** 64,000 call-shaped episodes (`q_calls.py`), speed-perturbed as in Q2 and labelled by `head-r3`.
+  - 70% begin with the caller's request, whose region is ignored in the loss, before the reply starts.
+  - Over the reply comes a floor-take, a backchannel, nothing, a backchannel then a floor-take, or two backchannels (25/20/20/25/10%).
+  - A fixed call-shaped dev set of 480 episodes, seed 54321, uses dev voices only.
+- **Training (`fit3.py`).** `transformer64-l2` and `transformer64` continue from their Q2 selections, on Q2's 128k plus Q3's 64k episodes. 8 epochs, learning rate 3e-4 with cosine decay, every epoch saved.
+- **Selection.** The (epoch, threshold) pair with the highest call-shaped dev objective, among those where the original single-event dev set still qualifies at that threshold.
+- **Gates, then lock.** Each arm must pass the same SAPI gates, then the loaded replay on the four new backchannels with the proposal's gates. The smallest arm passing both is locked.

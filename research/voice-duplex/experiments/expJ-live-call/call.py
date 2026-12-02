@@ -315,6 +315,8 @@ class Call:
                     self.playback = reply.pcm
                     self.offset = 0
                     self.playing_since = at
+                    if self.controller is not None:
+                        self.controller.start_reply()
                     self.overlap_roll.clear()
                     self.overlap_onset = None
                     self.streak = 0
