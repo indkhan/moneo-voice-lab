@@ -804,3 +804,32 @@ expQ held-out loaded financial replay of the locked Q2 student (`transformer64-l
 - **Q3 trains on call-shaped episodes instead.** 70% begin with the caller's request, and backchannel-then-floor-take sequences are included (expQ README "Q3"). It is queued on the GPU. Because this replay has now been used for development, Q3's replay uses four new backchannels, and the device capture is the final held-out test.
 
 Not independently re-checked.
+
+## 47. expQ Q3: a 138k-parameter student is promoted for the live call (2026-12-02)
+
+Q3 was frozen in the expQ README before labelling. It added 64,000 call-shaped episodes: 70% begin with the caller's request, and the sequences include a backchannel followed by a floor-take (LOG 46). Both Q2 students continued training for 8 epochs on 192,000 episodes. Labelling took 31 min and training 2.6 h on the RTX 3050.
+
+- **Selection.** The call-shaped dev objective rose from 189 at the Q2 start to 277 for `transformer64-l2` (epoch 5) and from 135 to 306 for `transformer64` (epoch 3). Both still qualify on the original single-event dev set at threshold 0.5. On the call-shaped dev set, `transformer64-l2` caught 160/192 floor-takes within 700 ms. 17 of those floor episodes stopped before the floor-take onset, most of them on the preceding backchannel; this is its weakest number.
+- **SAPI probe.** Both arms passed. The lock rule took the smallest, `transformer64-l2` (138,276 parameters, export sha `c034e8ec06a0`).
+  - Floor-takes: 48/48 in all six conditions.
+  - Backchannels talked through: 48/48 without echo, and 36–48 across the other conditions.
+  - Stops on any backchannel word without echo: 0 ("mm-hmm", "okay", "right", "yeah").
+  - Echo-only, early and late stops: 0. Highest echo-only P(STOP): 0.04.
+- **Held-out loaded financial replay: every gate passed, so the student is promoted.** The four backchannels were new to every selection: "Sure.", "Got it.", "I see.", "Uh-huh.". Five repeats × 8 cells, matched against `head-r3`, with Nemotron Q8_0 on 4 threads and the controller on 2.
+
+  | 40 calls each | Q3 student | `head-r3` (CPU) |
+  |---|---|---|
+  | Calls passed | **40/40**, every cell 5/5 | 23/40 |
+  | Missed requests / wrong amounts / stale amounts | **0 / 0 / 0** | 17 / 8 / 0 |
+  | Worst per-run p95 step / decision lag | **4.0 / 4.3 ms** | 90.6 / 180.6 ms |
+  | Slowest successful cut after the question onset | 460 ms | |
+  | Replacement figure completed, p95 | 5.46 s | 5.44 s |
+
+- **The live call now offers it as `--controller student`** (expJ `live_call.py`, resolved from `audio/experiments/expQ/q3/lock.json`). A Whisper-path check with "Okay." passed.
+- **The controller now runs in real time on the laptop CPU.** The RightNow teacher needed 105 ms per step on 2 threads (LOG 40). The student needs about 4 ms and is roughly 650× smaller. It carries no pretrained encoder.
+- **Limits.**
+  - Every test so far is a synthetic replay with SAPI or Phonon voices and software echo.
+  - The call-shaped dev set still shows stops on backchannels that precede a floor-take.
+  - The final held-out test is the device capture: a real person, real speakers and microphone, and double-talk through Windows capture processing (expQ README Q1 step 7, `device.py`).
+
+Not yet independently re-checked. An independent recount of these replay results has been requested.

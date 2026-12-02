@@ -1,4 +1,4 @@
-"""Q2 selection (README "Q2"): fold each dev-qualified arm's threshold into its export, run the frozen SAPI probe on
+"""Q2/Q3 selection (README "Q2", "Q3"): fold each dev-qualified arm's threshold into its export, run the frozen SAPI probe on
 it, and lock the smallest arm that passes the proposal's SAPI gates. CPU only (expM venv).
 
 Usage: probe_q2.py probe <arm>   (one arm; the driver runs these in parallel)
@@ -14,7 +14,8 @@ import torch
 # No q_data import here: it loads expP's module named "common", which would shadow expM's in rightnow.
 from q_paths import HERE, PRIVATE, receipt, save_json, sha
 
-Q2 = PRIVATE / "q2"
+import os
+Q2 = PRIVATE / os.environ.get("EXPQ_RUN", "q2")  # EXPQ_RUN=q3 for Q3
 FIT = Q2 / "fit"
 KEY = "rightnow_stop_thr0.5_persist1"
 
@@ -64,7 +65,7 @@ def lock():
     rows = []
     for arm, info in arms.items():
         f = Q2 / f"sapi-{arm}.json"
-        if info["qualified"] and f.exists():
+        if info.get("qualified", info.get("single_qualified")) and f.exists():
             s = json.loads(f.read_text())
             rows.append((info["parameters"], arm, s["passed"], s["sha"], s["export"]))
     passing = sorted(r for r in rows if r[2])
@@ -83,7 +84,7 @@ if __name__ == "__main__":
         lock()
     else:  # driver: all dev-qualified arms in parallel, then lock
         arms = json.loads((FIT / "receipt.json").read_text())["arms"]
-        procs = [subprocess.Popen([sys.executable, "-B", __file__, "probe", a]) for a, i in arms.items() if i["qualified"]]
+        procs = [subprocess.Popen([sys.executable, "-B", __file__, "probe", a]) for a, i in arms.items() if i.get("qualified", i.get("single_qualified"))]
         for p in procs:
             p.wait()
         lock()

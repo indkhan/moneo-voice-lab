@@ -14,10 +14,10 @@ import numpy as np
 from q_paths import PRIVATE, save_json
 
 
-def main(run="q2", incumbent="head-r3"):
+def main(run="q2", incumbent="head-r3", suffix=""):
     base = PRIVATE / run
     lock = json.loads((base / "lock.json").read_text())
-    folder = base / "financial" / lock["sha"]
+    folder = base / "financial" / (lock["sha"] + suffix)
     arms = defaultdict(lambda: defaultdict(list))
     for d in sorted(p for p in folder.iterdir() if p.is_dir()):
         repeat, cell, arm = d.name.split("-", 2)
@@ -66,9 +66,9 @@ def main(run="q2", incumbent="head-r3"):
     )
     result = dict(arms=out, incumbent=incumbent, incumbent_passing_cells=inc_cells, gates=gates,
                   promoted=all(gates.values()))
-    save_json(base / "replay-score.json", result)
+    save_json(base / f"replay-score{suffix}.json", result)
     print(json.dumps(result, indent=1))
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])

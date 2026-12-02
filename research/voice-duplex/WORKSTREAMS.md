@@ -40,7 +40,7 @@ W3 and W4 need nothing from the others and can start now. The GPU is free: expP 
 | W4 | Speech output | Label-first phrasing is measured. Phonon first audio is 62 ms warm | expC, expJ, LOG 19 and 27–28 | Phonon vs SAPI on the cents ledger, interrupting inside an amount |
 | W5 | Whole-call comparison | The comparator exists. No hosted score yet | expF/realtime-comparison, LOG 30 | Authenticated GPT-Realtime and Gemini Live runs. Check FDB-v3 license and data |
 | W6 | Data and references | 4 contributors split train/dev/test. 53 clips matched to the script. Exports are empty | expF, audio/ (private), LOG 29 | Verify train and dev references in the review tool. Label Part 3 overlap clips (I1–I8: backchannel vs interruption) as a real-overlap evaluation set |
-| W7 | Shrink and speed up | expQ active. Editing expJ's optional controller adapter and fixing duplicate ASR stream creation on a controller cut | expQ README, LOG 39 | Screen dynamic int8 and GPU head in loaded Nemotron replay, then train the causal student ladder behind expP |
+| W7 | Shrink and speed up | **Done for the controller (LOG 47).** expQ's 138k `transformer64-l2` student passed the held-out loaded replay 40/40 with no wrong amounts, at 4 ms per step on 2 CPU threads. Live call: `--controller student` | expQ, LOG 40 and 43–47 | Device capture with a person (double-talk through Windows capture processing). Independent recount of LOG 47 |
 
 ## Rules for parallel sessions
 

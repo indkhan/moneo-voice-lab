@@ -128,7 +128,7 @@ def main():
         mode.add_argument("--model", help="Whisper model name/path or local Nemotron GGUF path")
         mode.add_argument("--download-model", action="store_true", help="allow Whisper model downloads on startup")
         mode.add_argument("--threshold", type=float, default=0.009, help="voice RMS threshold, 0 to 1")
-        mode.add_argument("--controller", help="released, head, expP weights, head-int8, head-gpu, or student:<expQ export>")
+        mode.add_argument("--controller", help="echo-aware barge-in: student (recommended, LOG 47), head-r3, full-r3, head, released, head-int8, head-gpu, expP weights, or student:<expQ export>")
         mode.add_argument("--controller-threshold", type=float, default=0.5, help="P(STOP) that cuts a playing reply")
         mode.add_argument("--controller-threads", type=int, default=4, help="CPU threads for the controller")
     args = parser.parse_args()
@@ -153,6 +153,11 @@ def main():
         else:
             recognize = recognizer(args.model or "tiny.en", args.download_model)
         controller = None
+        if args.controller == "student":
+            # The promoted expQ student (LOG 47): the export locked in audio/experiments/expQ/q3/lock.json.
+            q3 = Path(__file__).resolve().parents[4] / "audio" / "experiments" / "expQ" / "q3"
+            lock = json.loads((q3 / "lock.json").read_text())
+            args.controller = f"student:{q3 / 'fit' / lock['export']}"
         if args.controller:
             from overlap import OverlapController
             if args.controller in ("head-int8", "head-gpu") or args.controller.startswith("student:"):

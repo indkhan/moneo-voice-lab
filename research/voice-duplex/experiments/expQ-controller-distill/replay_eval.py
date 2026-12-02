@@ -95,6 +95,7 @@ def main():
     parser.add_argument("phase", choices=("capture", "audit"))
     parser.add_argument("--run", default="q1", help="q1 (lock.json in q1) or q2 (README Q2 lock)")
     parser.add_argument("--incumbent", default="head", help="expJ controller name to compare against")
+    parser.add_argument("--words", nargs="+", help="backchannels to replay (default: controls.WORDS); Q3 uses new ones")
     args = parser.parse_args()
     run = RUN if args.run == "q1" else RUN.parent / args.run
     lock = json.loads((run / "lock.json").read_text())
@@ -105,10 +106,11 @@ def main():
         raise RuntimeError("Locked export changed")
     os.environ["HF_HOME"] = str(Path.home() / ".cache" / "huggingface")
     decode = recognizer("small.en", False) if args.phase == "audit" else None
-    base = run / "financial" / lock["sha"]
+    words = tuple(args.words) if args.words else WORDS
+    base = run / "financial" / (lock["sha"] + ("" if words == WORDS else "-" + "_".join(w.strip(".").replace(" ", "").lower() for w in words)))
     save_json(base / f"{args.phase}-environment.json", receipt())
     for repeat in range(5):
-        for i, word in enumerate(WORDS):
+        for i, word in enumerate(words):
             for j, echo in enumerate((None, -30)):
                 index = 2 * i + j
                 arms = [args.incumbent, "student"]
