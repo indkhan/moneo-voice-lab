@@ -695,3 +695,21 @@ expQ control Q1-1, run by the expQ owner before its session ended. Receipts are 
 - 5/8 passed. The failures were "Mm-hmm" in both conditions and "Okay" without echo. Successful cuts landed 140–460 ms after the question began.
 - Median step time was 56–125 ms and p95 was 126–689 ms. Decision lag p95 was 0.2–6.5 s.
 - int8 is nowhere near the < 30 ms p95 gate. The distilled students (expQ Q1-3, queued) are the path for the CPU. The GPU `head` control (Q1-2) is queued after expP run 3.
+
+## 41. expP run 2: better on dev, not promoted, and the "early stops" were late ones (2026-12-02)
+
+Run `20261201-run2`, frozen in the expP README ("Run 2"). Two `full` arms trained for 120 min each: 35% no-caller episodes, 40% quiet echo, and a 4× early-stop penalty in selection. `full-mixw` also raised the WAIT loss weight to 0.5. The first attempt was killed 81 min in by a console Ctrl+C reaching the queue wrapper. The rerun is clean, and the GPU queue has been hardened.
+
+| Arm | Dev objective (run 1's) | SAPI no echo: backchannels talked through / floor caught | Floor caught at -20 dB | "Stops before the caller spoke" | Max echo-only P(STOP) |
+|---|---|---|---|---|---|
+| `head` (run 1, promoted) | 194 | 30 / 45 | 25 | 0 | 0.23 |
+| run 1 `full` | 225 | 29 / 48 | 48 | 10 | 0.22 |
+| `full-mix` | 237 | 28 / 48 | 47 | 10 | 0.18 |
+| `full-mixw` | **252** | 26 / 48 | 46 | 9 | **0.03** |
+
+- **Neither arm is promoted.** Both miss the backchannel bar (30/48) and the zero-stops bar. `head` remains the live-call model and the expQ teacher.
+- **The "early" stops are mislabelled.** expM's `classify()` counts a stop more than 1 s after the caller's utterance ended as `false_stop`, and the probe reports `false_stop` on backchannel runs as `stopped_before_user_spoke`. Every one of these stops comes in a backchannel run at exactly -40 dB echo. None comes in the floor-take runs, which have identical audio before the onset. So these are spurious stops more than 1 s after a backchannel, during continued assistant speech with quiet echo, not stops before the caller spoke. They remain a failure (an unwanted cut), but the cause to look for is the post-backchannel state, not anticipation. The metric name is left unchanged for comparability with LOG 32–39.
+- **What run 2 did achieve.** The WAIT weight of 0.5 cut the echo-only STOP margin from 0.22 to 0.03 and gave the best dev objective so far. More no-caller and quiet-echo data did not remove the post-backchannel stops.
+- **Relevance on this laptop is limited.** The probe's echo is a dry 40 ms copy. On this laptop, Windows capture processing leaves echo near the noise floor (expQ README). Tuning to the probe's dry echo would fit the probe rather than the device, so no run 4 targets it. The double-talk device capture decides instead.
+
+Not independently re-checked.
