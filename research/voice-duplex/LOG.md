@@ -748,3 +748,24 @@ expQ control Q1-2 (queue job `expQ-q1-01-gpu-head`). It used the same 8-cell sof
 - **Conclusion:** on a laptop with this GPU, the full controller is usable in the live call now. The CPU-only baseline still needs the distilled student (expQ Q1-3).
 
 Receipts are in `audio/experiments/expQ/q1/controls/head-gpu/`. Not independently re-checked.
+
+## 44. expQ Q1: a 0.87M student matches the teacher on dev but not on new voices (2026-12-02)
+
+Ladder Q1 ran on the GPU queue. Teacher `head-r3`; 32,000 labelled train episodes, labelled in 11 min; six arms, 32 epochs, 80 min in total. Details are in the expQ README ("Q1 result and amendment Q1b").
+
+- **No arm qualified on dev at the frozen threshold of 0.5.** Every student caught too few floor-takes (94–146 of 160, gate 150) and talked through more backchannels than the teacher.
+- **Dev threshold sweep.** The GRUs (88k–1.3M) rank STOP worse than the teacher at every threshold. The 4-layer transformer (865k) qualifies at threshold 0.4: 155/160 floor-takes, 0 early stops, 1 false stop, 74 backchannels talked through, objective 227 against the teacher's 197.
+- **Amendment Q1b.** It was frozen before any further gate was opened. The dev-chosen threshold is folded into the export as a STOP-logit bias of ln(1.5). Its dev numbers are now selection-biased.
+- **Parity and speed.** Streaming and offline outputs differ by at most 1.8e-7, and the state over 10 minutes is bounded at 276 KB. One step takes **6.0 ms at p95 on 2 CPU threads**, unpaced with no other load. The teacher path took 105 ms (LOG 40).
+- **SAPI probe (new voices): fails.**
+  - Floor-takes without echo: 42/48 (gate 44). Backchannels talked through without echo: 27/48 (gate 30).
+  - With echo, only 12–21/48 backchannels are talked through.
+  - Good parts: no echo-only or early stops, every floor-take caught at every echo level (48/48), and no stop on "mm-hmm" (0/12).
+  - The loaded financial replay was not opened.
+- **Reading: a voice-diversity gap, not capacity.**
+  - The student matches its teacher on the 5 dev Phonon voices but not on unseen SAPI voices.
+  - The teacher's encoder was pretrained on large speech corpora. The student learned from 20 Phonon voices and 46 human clips.
+  - Q2 therefore targets diversity: speed and pitch perturbation of every voice clip before the teacher labels the audio, 4× more episodes, cosine learning-rate decay, joint (epoch, threshold) selection on dev, and smaller transformers (width 96 and 64, and 2 layers).
+  - If Q2 still fails on new voices, the next step is distillation on public multi-speaker speech labelled only by the teacher.
+
+Not independently re-checked.
