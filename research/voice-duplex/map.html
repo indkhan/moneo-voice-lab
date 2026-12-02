@@ -98,8 +98,8 @@ flowchart TB
         <div class="detail"><b>Now</b> — Nemotron 3.5 remains the streaming baseline. Earlybird trailed it on proxy number accuracy. Parakeet Redux is a candidate for final verification. <a href="experiments/expM-model-candidates/streaming-asr/challengers.md">Benchmark results</a> · <a href="LOG.md">Research log, entry 36</a><br><b>Next</b> — Verify the dev references in W6, then measure when the correct amount and currency first stabilize after a correction. Compare Nemotron alone with an endpoint verifier and a private adapter.</div></div>
       <div class="row"><span class="id">W5</span><span class="name">Whole-call comparison <span class="chip wait">waits on live call</span></span>
         <div class="detail"><b>Next:</b> hosted runs with GPT-Realtime and Gemini Live once API keys are set; check whether FDB-v3 can be used.</div></div>
-      <div class="row"><span class="id">W7</span><span class="name">Shrink and speed up <span class="chip ready">active</span></span>
-        <div class="detail">Screen int8 CPU and GPU controls under Nemotron load. Distil and compare five causal student variants. <a href="experiments/expQ-controller-distill/README.md">expQ protocol</a></div></div>
+      <div class="row"><span class="id">W7</span><span class="name">Shrink and speed up <span class="chip ready">done</span></span>
+        <div class="detail"><b>Done:</b> a 138k-parameter student replaces the 89M RightNow controller on the CPU: 4 ms per step, 40/40 replayed calls, no wrong amounts (LOG 47). Use <code>--controller student</code>. <b>Next:</b> the double-talk test with a real person. <a href="experiments/expQ-controller-distill/README.md">expQ protocol</a></div></div>
     </div>
   </section>
 
