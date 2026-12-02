@@ -14,3 +14,8 @@ Rules:
 - Freeze the protocol of the experiment a job runs, in its README, before you queue it.
 - Don't start GPU work outside the queue. While a job is running, CPU timing measurements are noisy, so report the load.
 - Each job writes its outputs under `audio/` and its aggregates into its own experiment folder. A session reads the results and writes the LOG entry; the queue only runs the jobs.
+
+**Recovery.**
+- The scheduled task `MoneoGpuQueue` runs `launch.ps1` every 10 minutes. If the runner has died, the task starts a new one, which requeues the interrupted job and resumes it at its first unfinished step. The interrupted step reruns from its start.
+- Jobs run in their own process group without a console. On 2026-12-01 at 23:06 a console Ctrl+C reached the old `cmd.exe` wrapper and killed both the runner and expP run 2's first step, 81 minutes into training. That step was rerun, and its partial output is kept as `full-mix.interrupted-2306`.
+- Remove the task with `Unregister-ScheduledTask MoneoGpuQueue`.
