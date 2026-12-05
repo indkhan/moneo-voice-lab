@@ -8,7 +8,10 @@ from pathlib import Path
 
 import numpy as np
 
-from q_paths import J, PRIVATE, RUN, save_json, sha
+from q_paths import J, PRIVATE, save_json, sha
+
+# The promoted student (LOG 47): the same lock and export the live call loads (expJ live_call.py).
+LOCK = PRIVATE / "q3" / "lock.json"
 
 sys.path.insert(0, str(J))
 from audio import Wasapi, speak
@@ -29,10 +32,17 @@ PLAY = ("For this example, the schedule has two stages. The first stage is recor
         "and the second stage will be confirmed when the remaining paperwork arrives.")
 
 
+def export_path(lock):
+    return LOCK.parent / "fit" / lock["export"]
+
+
 def capture(args):
-    lock = json.loads((RUN / "lock.json").read_text())
+    lock = json.loads(LOCK.read_text())
     if not lock["arm"]:
         raise RuntimeError("Device capture requires a dev-qualified locked student")
+    if sha(export_path(lock)) != lock["sha"]:
+        raise RuntimeError("Locked export changed; refusing to expose a participant")
+    print(f"Controller under test: {lock['arm']} ({lock['sha'][:12]})", flush=True)
     folder = PRIVATE / "device" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     folder.mkdir(parents=True, exist_ok=False)
     playback = speak(PLAY)
@@ -90,7 +100,7 @@ def score(folder):
     torch.set_num_threads(2)
     manifest = json.loads((folder / "annotations.json").read_text())
     lock = manifest["lock"]
-    path = RUN / "fit" / (lock["arm"] + ".pt")
+    path = export_path(lock)
     if sha(path) != lock["sha"]:
         raise RuntimeError("Locked export changed")
     rows = manifest["rows"]

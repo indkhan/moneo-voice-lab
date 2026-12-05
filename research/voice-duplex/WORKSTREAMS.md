@@ -30,17 +30,17 @@ flowchart TB
   W2 --> W7[W7 Shrink and speed up<br/>later]
 ```
 
-W3 and W4 need nothing from the others and can start now. The GPU is free: expP has finished. Only one session at a time should edit expJ.
+The [council plan](council/PLAN.md) (2026-12-05) sets the order: device capture, strong-model references, CallBench v0, then the integrated call. Controller training is frozen until the device capture reports and references exist. Only one session at a time should edit expJ.
 
-| | Workstream | Status (2026-11-30) | Entry points | Next task |
+| | Workstream | Status (2026-12-05) | Entry points | Next task |
 |---|---|---|---|---|
-| W1 | Recognition and personalization | Nemotron 3.5 streaming remains the incumbent in expJ. Earlybird trails it on proxy numbers. Parakeet Redux is a candidate for final verification | expM/streaming-asr, expO, LOG 33 and 36 | Score stable correct amounts and corrections on human-checked dev clips. Compare Nemotron alone with an endpoint verifier and a private adapter |
-| W2 | Turn taking, barge-in, echo | `head-r3` promoted (LOG 42); `full-r3` catches every floor-take and fixes "mm-hmm" but has 3 late stops on the probe's dry echo. Live-call `--controller` exists (LOG 39). Run 2 not promoted (LOG 41) | expM/turn-taking, expP, expO presence, LOG 32, 34 and 37 | `head` confirmed on the test contributor (LOG 38). **Editing expJ now** (optional `--controller`, `overlap.py`; LOG 39: `head` passes 7/8 software overlap replays, CPU step too slow under load). Next: barge-in in the live call with real loopback echo. Semantic "has the caller finished?" judge on Nemotron partials |
-| W3 | Foreground engine and sessions | expL fences stale results. Graph and flat join tie (expN) | expL, expN, LOG 31 and 35 | Collection-window merge of results, size-based routing, and linking a backend's question to its task ID |
-| W4 | Speech output | Label-first phrasing is measured. Phonon first audio is 62 ms warm | expC, expJ, LOG 19 and 27–28 | Phonon vs SAPI on the cents ledger, interrupting inside an amount |
-| W5 | Whole-call comparison | The comparator exists. No hosted score yet | expF/realtime-comparison, LOG 30 | Authenticated GPT-Realtime and Gemini Live runs. Check FDB-v3 license and data |
-| W6 | Data and references | 4 contributors split train/dev/test. 53 clips matched to the script. Exports are empty | expF, audio/ (private), LOG 29 | Verify train and dev references in the review tool. Label Part 3 overlap clips (I1–I8: backchannel vs interruption) as a real-overlap evaluation set |
-| W7 | Shrink and speed up | **Done for the controller (LOG 47).** expQ's 138k `transformer64-l2` student passed the held-out loaded replay 40/40 with no wrong amounts, at 4 ms per step on 2 CPU threads. Live call: `--controller student` | expQ, LOG 40 and 43–47 | Device capture with a person (double-talk through Windows capture processing). Independent recount of LOG 47 |
+| W1 | Recognition and personalization | Nemotron 3.5 streaming is the expJ streaming recognizer, but its incumbency rests on machine-consensus proxies; on the one true-text recording it got 6/17 code-right vs Qwen3-ASR + hints 12/17 (LOG 17) | expM/streaming-asr, LOG 17, 33 and 36 | Council plan item 7: endpoint confirm-check (Qwen3-ASR 1.7B GPU / Redux CPU) scored on strong-model references; may trigger a confirmation, never override |
+| W2 | Turn taking, barge-in, echo | Barge-in: Q3 student in the live call (LOG 47, provisional). Turn end is still 360 ms of energy silence (`call.py:19`), which cut 4/4 hesitant requests (LOG 30). Untuned Qwen3 1.7B/4B are poor yes/no turn-end judges (council round 2, Neon) | expM/turn-taking, expP, expQ, LOG 30, 32 and 34 | Council plan item 6: 360/700 ms vs SAVA vs logit-read judge on timestamped partials |
+| W3 | Foreground engine and sessions | expL fences stale results but is not wired into expJ; expJ cancels pending work on barge-in (`call.py:249-258`) and understands two regexes | expL, expJ, LOG 31 and 35 | Council plan item 4: integrated call (expL in expJ, no-cancel cut, tagger+rules vs ≤1.7B proposer + verifier), selected on CallBench dev |
+| W4 | Speech output | Label-first phrasing measured; SAPI blocking gives 5.46 s p95 to the replacement figure (LOG 47) | expC, expJ, LOG 19 and 27–28 | Council plan item 5: cut + labelled repair × {SAPI, one streaming TTS} |
+| W5 | Whole-call comparison | Owner decision: no hosted runs. Selection is on CallBench v0 (local arms only); Realtime comparisons stay qualitative | council/callbench-v0-draft.md, expF/realtime-comparison | Council plan item 3: freeze CallBench v0 and rebuild the heard-amount scorer (expJ's audit recognised 2/6 exact replies) |
+| W6 | Data and references | 4 contributors split train/dev/test (143/40/86). 0 human-verified references. Owner decision: strong-model references instead of hand verification. Owner recordings moved to `audio/moneo-voice-tests` (junction at the old path) | expF, audio/ (private), LOG 29 | Council plan item 2: two-referee strong-model references (Granite, Cohere Transcribe, Voxtral; no NeMo, Qwen or Whisper) |
+| W7 | Shrink and speed up | **Provisional (synthetic replay).** expQ's 138k `transformer64-l2` student passed 8 fixed conditions × 5 timing repeats (LOG 47) at 4 ms per step on 2 CPU threads. Training frozen per council plan | expQ, LOG 40 and 43–47 | Council plan item 1: device capture with the owner (`device.py` now loads the Q3 export with a hash check) |
 
 ## Rules for parallel sessions
 
@@ -54,4 +54,4 @@ W3 and W4 need nothing from the others and can start now. The GPU is free: expP 
 
 | Run | What | Started | Status file | Expected |
 |---|---|---|---|---|
-| GPU queue | expP run 2: two `full` arms with more no-caller and quiet-echo episodes, 120 min each, then the SAPI probe (README "Run 2") | 2026-12-01 21:44 local | `audio/gpu-queue/status.json` | About 4.5 h |
+| — | Nothing running (GPU queue idle, 2026-12-05) | | `audio/gpu-queue/status.json` | |

@@ -1,6 +1,6 @@
-# Council plan — draft for ratification (round 3)
+# Council plan (ratified 2026-12-05)
 
-Drafted by the chair from rounds 1–2 (`round1-*.md`, `round2-*.md`, `callbench-v0-draft.md`) and `owner-decisions.md`. Members ratify or raise **blocking** objections in round 3.
+Synthesised by the chair from rounds 1–2 (`round1-*.md`, `round2-*.md`, `callbench-v0-draft.md`) and `owner-decisions.md`. Ratified by Opus and Neon in round 3 after their blocking edits were applied (`round3-opus.md`, `round3-neon.md`). Astra's round-3 review did not run (usage limit); the owner then made Neon the sole council member going forward.
 
 ## Diagnosis (agreed)
 
