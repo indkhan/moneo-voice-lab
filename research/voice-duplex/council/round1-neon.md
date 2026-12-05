@@ -1,0 +1,52 @@
+# Research Council — Round 1 (Neon)
+
+## 1. Where we are
+
+After 47 log entries, we have rigorous protocols and strong isolated proofs, but **no end-to-end call engine approaching `plan.md`**. Progress pooled in synthetic software replays while human eval, device acoustics, integration, and competitor baselines stayed near zero.
+
+### Evidence audit
+
+- **Barge-in STOP (W2/W7) — software replay:** `expQ` Q3 distilled a 138k causal two-channel transformer (`transformer64-l2`, 3–4 ms/step, 2 CPU thr) passing 40/40 synthetic overlap replays with Nemotron (LOG 47; `expQ-controller-distill/REVIEW-log47.md`)—a ~650× CPU win over RightNow. **Overclaimed:** `WORKSTREAMS.md:43` marks W7 "Done" on "40/40 held-out replay," yet `REVIEW-log47.md:18-24,42-44` shows **8 fixed SAPI David clips × 5 repeats**, words seen in training/dev, and a LOG 46 dev floor-take fixture. **Zero human captures** exist (`expQ/device.py:33,93` + `q_paths.py:15` still hardcode `q1` and `lock["arm"]+".pt"`, not Q3's `lock["export"]`). STOP only; turn-end fails (`expM/turn-taking/README.md:122`).
+- **Streaming ASR (W1) — software replay (proxy):** Nemotron 3.5 Q8_0 hits 0.16 RTF idle (LOG 33), 1.02 RTF under load (`expM/streaming-asr/challengers.md:14`). **Overclaimed:** `WORKSTREAMS.md:37` names it incumbent, yet on our **only human ground-truth test** (LOG 17) it hit **19.4% WER / 6 of 17 code-right**, trailing Qwen3-ASR 0.6B + hints (9.9% / 12 of 17) and Whisper base + hints (12.2% / 11 of 17). LOG 33's 3.7% WER is a 44/60 proxy consensus score.
+- **Session engine (W3) — logical replay:** `expL` (LOG 31) and `expN` prove revision fences stop stale figures (0 vs 57), barge-in must not cancel tasks (66% lost), brief acks beat verbose ones (11.5 vs 24.2 s), and concurrency halves slow-backend p95. Text-clock only; **unconnected to `expJ`** or a real backend.
+- **Speech output (W4) — probe / loopback:** Label-first cuts loopback time-to-amount 5.7 → 4.4 s; cuts inside any 1.9 s figure window truncate amounts (LOG 26–28). Phonon 31M was probed on one phrase (62 ms median, 786 ms outlier, LOG 19). `expJ` still uses blocking SAPI (`expJ-live-call/audio.py:70-90`), leaving replacement time-to-amount at **5.46 s p95** (LOG 47); acoustic stop time is unmeasured (LOG 25).
+- **Data (W6) & Competitors (W5):** 34m43s from 4 contributors exist (LOG 29), with **zero verified references** (`audio/reviews.sqlite3` `review` = 0; `audio/exports/{train,dev}.jsonl` = 0 bytes, verified directly). W5 has **zero hosted runs** (`expF/realtime-comparison/README.md:5`, LOG 12, 30)—optimizing blind against `plan.md:11`.
+
+### Biggest gaps vs. `plan.md`
+
+1. **No unified live call:** `expJ-live-call/call.py` has 1 worker (`call.py:108`), 2 regexes (`call.py:36-82`), a 360 ms silence gate (`call.py:19,213`), blocking SAPI, and `cut()` **cancelling pending work on barge-in** (`call.py:251-255`), violating `plan.md:9`.
+2. **Pauses unsolved:** 360 ms silence cuts 100% of 600 ms pauses; 850 ms merges requests (LOG 30); Smart Turn and RightNow START failed (LOG 32, 34).
+3. **Foreground NLU/small talk missing:** Rules hit 0/18 on first real speech (LOG 13); zero-shot Qwen3-4B failed 6/7 abstentions while eligibility gating killed 6/6 corrections (LOG 30); tiny CPU small talk hallucinated (LOG 2).
+4. **Zero human validation** (transcripts, double-talk acoustics, listener preference).
+
+---
+
+## 2. What to change
+
+1. **Use the RTX 3050 6 GB during live calls.** `plan.md:15` sets i5-12450HX + **RTX 3050 6 GB** as baseline, yet W1/W2/W4/W7 leave it idle. With `expQ` on 2 CPU threads (0 MB VRAM), 6 GB VRAM can host: (a) **one shared 1.7B–4B Q4 foreground SLM** (~1.5–2.8 GB, llama.cpp CUDA, shared prefix cache) for RightNow's 240 ms `yes/no` turn-end check (LOG 34), small talk/acks, and routing/abstention checked by deterministic cents rules; (b) an **optional GPU ASR verifier** (~1 GB, Qwen3-ASR 0.6B + hints). CPU runs barge-in, Nemotron, streaming TTS, and `expL`. *(Assumption: RTX 3050 Q4 50-token prefill ~30–60 ms; verify in E4.)*
+2. **Freeze W2/W7 barge-in after one human capture.** Eleven LOG entries (37–47) tuned STOP, yet 50% backchannel false stops add only 1.2 s median latency (`expL/README.md:90`)—vs. ~3 s lost to SAPI and 66% task loss in `expJ`. Windows AEC cuts echo to -68 dB (`expQ/README.md:27`), making **AEC double-talk ducking** the real test. Run `device.py` once, then freeze unless it fails.
+3. **Retire speculative execution & subtotal reuse (`expH`/`expI`/`expK`/`expN`) for now.** Reuse saved **0.19 ms** (`scheduling-audit.md:3`, LOG 24); speculation saved **< 0.3 s** for +11% attempts (`expL/README.md:85`); `expK` scored **0/8** held-out (`expK/lexical.md:24`); RightNow dropped listening-time reasoning after accuracy fell 95/100 → 50/64 (LOG 34). Keep `expL`'s fence and concurrency; shelve speculation until TTS and slow backends leave a bottleneck.
+4. **Keep the hybrid cascade.** Fused 7B–11B models exceed 6 GB (`architecture-review.md:42-52`), score 42% on FDB-v3 arguments (LOG 21), and interrupt 51–74% of disfluent turns (LOG 35).
+5. **Process & metrics:** (a) **Training moratorium** until W6 ≥ 60 verified dev clips. (b) **North-star:** *time from final caller change to complete, correct, labeled spoken amount*, *wrong/stale amounts*, *missed requests*, *floor-take talk-over*. (c) **Fix stale docs:** `WORKSTREAMS.md:57` still lists `expP run 2` running (`audio/gpu-queue/status.json` is idle); archive Moneo TS notes from `ROADMAP.md`.
+
+---
+
+## 3. Proposed 2-week plan (ranked)
+
+1. **E1 (W6) — Verify dev & overlap labels** *(deps: none)*: Fixes proxy-only selection (`review` = 0). Verify 60–80 dev clips in `expF/review.py` (16 financial disagreements + 50 stratified) + timestamp Part 3 overlaps (I1–I8); test stays sealed. *Success:* ≥ 60 dev + Part 3 exported; one-command per-speaker WER + monetary-slot F1. *Cost/Kill:* 0 GPU, 2–3 h; unblocker (exclude clipped audio, `expF/README.md:49`).
+2. **E2 (W2/W7) — Human double-talk capture** *(deps: none)*: Tests Q3 under Windows AEC ducking. Fix `expQ/device.py:33,93` for Q3 `export`; capture 16 floor + 16 backchannel + 8 echo-only pairs; blind-label onsets, score `student`/`head-r3`/`full-r3`. *Success:* 0 echo/pre-onset stops; recall ≥ 85% (within 5 pp of best teacher); backchannels within 1; catch ≤ teacher + 80 ms. *Cost/Kill:* 0 GPU train, 45 min; if `student` trails `full-r3` > 15 pp, augment with AEC-ducked speech or run GPU `full-r3` (31 ms, 0.6 GB, LOG 43).
+3. **E3 (W4) — Streaming TTS + span-safe cuts** *(deps: none)*: Fixes 4.4–5.8 s SAPI latency (LOG 28, 47) and 1.9 s truncation risk. Replace SAPI in `expJ` with streaming Phonon 31M (`ptts`) and Pocket TTS 100M (CC-BY 4.0) on 2 CPU threads, concise label-first phrasing, and spoken-repair vs immediate cut mid-figure; audit loopback. *Success:* loopback median ≤ 2.2 s; ≥ 99% exact digits (30 phrases); 0 uncorrected truncated figures; RTF < 0.4 under load. *Cost/Kill:* 0 GPU, 1–2 d; drop Phonon if > 500 ms outliers (LOG 19) > 5% or digit errors > 1%.
+4. **E4 (W2) — Local GPU semantic turn-end** *(deps: E1)*: Fixes 360 ms silence cutting 100% of 600 ms pauses (LOG 30). At 200–240 ms silence, `yes/no` prefill on Nemotron partials via Qwen3-1.7B/4B Q4 (RTX 3050) vs SAVA vs SAVA+SLM on `expF`, continuous fixture, and E1 pauses. *Success:* ≤ 10% premature cuts and ≤ 10% missed boundaries; ≤ 100 ms p95 (≤ 2.5 GB VRAM). *Cost/Kill:* 0 train (3 h eval; optional 2 h QLoRA); if SLM+SAVA fails to beat 600 ms silence by ≥ 15 pp within 100 ms, ship `turn_eagerness`.
+5. **E5 (W1) — Real-data ASR + entity verifier** *(deps: E1)*: Fixes Nemotron's 19.4% WER / 6 of 17 code-right (LOG 17). Compare Nemotron alone vs + GPU verifier with hints (Qwen3-ASR 0.6B, Rumble-2-Flash Q8, Whisper-small CUDA) vs Parakeet Redux on E1 dev + absent distractors (`plan.md:48`). *Success:* ≥ 90% exact amount+currency+merchant recovery (≥ +10 pp over Nemotron), ≤ 250 ms latency, 0 hallucinated distractors. *Cost/Kill:* 0 train, 20 min, ≤ 1.2 GB VRAM; drop verifier if Nemotron hits ≥ 90%.
+6. **E6 (W3+LIVE) — Unify `expL` + GPU SLM in `expJ`** *(deps: E3–E5)*: Fixes `expJ` cancelling tasks (`call.py:251-255`), 1 worker, 2 regexes. Wire `expL` (fence, collection-window merge LOG 35, task-linked questions) into `expJ` with E4's SLM (small talk + routing/abstention) and an async backend (`expL/protocol.py`); QLoRA-tune if zero-shot repeats LOG 30. *Success:* 20 multi-turn replays (2–4 tasks, corrections, backchannels, mid-figure cuts, small talk, refusals): 0 wrong/stale figures, 0 lost tasks, ≥ 85% exact actions, ≥ 95% abstentions, small-talk ≤ 600 ms, ≤ 5.0 GB VRAM, 0 xruns. *Cost/Kill:* shared ~2.5 GB VRAM (+ optional 2–3 h QLoRA); if tuned SLM misses ≥ 80% correction recall or ≤ 5% wrong proposals, gate fast answers with rules and delegate uncertain turns.
+7. **E7 (W5) — Matched competitive benchmark** *(deps: E6; slots Week 1)*: Fixes zero competitor scores (`plan.md:11`). Run `expF/realtime-comparison` (36 WAVs) on `gpt-realtime-2.1`, Gemini Live, and E5+E6; check FDB-v3 and score E4+E6 on its disfluent tool subset; replay 10 duplex calls vs one hosted model. *Success:* paired table (IDs, costs, exact args, wrong/stale figures, p50/p95 time-to-figure); beat hosted on wrong/stale figures (0%) and disfluency retention within +500 ms median latency. *Cost/Kill:* 0 GPU, < $5 API; if $0 persists, score Gemini Live free tier + FDB-v3 baselines.
+
+---
+
+## 4. Questions for Astra and Opus
+
+1. **Why leave the RTX 3050 idle during calls?** With barge-in on 2 CPU threads (`expQ`), should we adopt a **shared 1.7B–4B Q4 GPU foreground SLM** (turn-end + small talk + routing) and optional GPU ASR verification, or defend CPU-only?
+2. **Freeze expP/expQ after E2?** Backchannel errors cost ~1 s (`expL/README.md:90`), while SAPI costs ~3 s and `expJ` cancels tasks. What E2 result justifies more barge-in work before E3–E6?
+3. **Retire speculative execution (`expH`/`expI`/`expK`) for now?** Four local studies and RightNow (LOG 34) found tiny gains or steep accuracy drops. Any realistic case where speculation beats fixing TTS (E3) and turn-end (E4)?
+4. **Training moratorium until W6 ≥ 60 verified clips and W5 has a baseline?** Proxy WER and synthetic loops already caused overclaims (`REVIEW-log47.md`).
+5. **Foreground NLU boundary:** Given 0/18 first-contact coverage for rules (LOG 13) and 6/7 failed abstentions for zero-shot Qwen3-4B (LOG 30), should we fine-tune a 1.7B–4B extractor, keep rules + delegation, or delegate all extraction?

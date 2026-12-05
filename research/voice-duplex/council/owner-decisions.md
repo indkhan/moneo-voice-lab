@@ -1,0 +1,5 @@
+# Owner decisions (2026-12-05)
+
+1. **Competitive goal.** No hosted-competitor runs. "Build the best full-duplex system for our use case; if it is the best for our use case it will beat OpenAI Realtime." So the target is judged on our own call-level suite and outcomes (exact heard amounts, corrections, turn-taking, concurrent tasks), not on a paired hosted score. Claims about Realtime stay qualitative unless a run happens later.
+2. **Device capture.** The owner will be the participant, this week. Note: the owner's voice is in the training corpus (contributor data), so this is a feasibility test on a seen voice, not a held-out-speaker result.
+3. **References.** The owner will not hand-verify clips. Use a strong model (or several; downloading a good model is allowed) to produce the references. The council must design this so it is as correct as possible and honestly labelled: these are "strong-model references", a distinct evidence level from human-verified ones, and the candidate recognizers being scored must not be the reference models.
