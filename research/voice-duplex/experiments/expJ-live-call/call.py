@@ -100,11 +100,14 @@ class Call:
     """Own audio state on the frame thread. One worker owns recognition and synthesis."""
 
     def __init__(self, recognize, synthesize, threshold=0.009, phrasing="context-first", *, stream_recognize=None,
-                 controller=None):
+                 controller=None, end_frames=END_FRAMES, turn_end_fn=None, cancel_pending=True):
         self.phrasing = phrasing
         self.recognize = recognize
         self.synthesize = synthesize
         self.threshold = threshold
+        self.end_frames = end_frames
+        self.turn_end_fn = turn_end_fn
+        self.cancel_pending = cancel_pending
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.events = SimpleQueue()
         self.turn = 0
@@ -200,7 +203,7 @@ class Call:
             self.quiet += 1
 
         if self.overlong:
-            if self.quiet >= END_FRAMES:
+            if self.quiet >= self.end_frames:
                 self.overlong = False
             return
 
@@ -210,8 +213,14 @@ class Call:
 
         if self.utterance is not None:
             self.utterance.append(pcm)
-            if self.quiet >= END_FRAMES:
-                stop = len(self.utterance) - (END_FRAMES - RETAIN_QUIET_FRAMES)
+            ended = (
+                self.turn_end_fn(self.utterance, self.quiet, at)
+                if self.turn_end_fn is not None
+                else self.quiet >= self.end_frames
+            )
+            if ended:
+                trim = max(0, self.quiet - RETAIN_QUIET_FRAMES)
+                stop = max(1, len(self.utterance) - trim)
                 if self.stream_queue is None:
                     audio = b"".join(self.utterance[:stop])
                     cancelled = Event()
@@ -242,17 +251,18 @@ class Call:
         if self.streak < START_FRAMES:
             return
 
-        if self.playback or self.pending is not None:
+        if self.playback or (self.cancel_pending and self.pending is not None):
             self.cut(at, onset_at=self.onset)
         self.start_turn(at, list(self.pre_roll))
 
     def cut(self, at, **fields):
+        """Stop playback. Legacy Call may cancel pending; SessionCall overrides so tasks continue."""
         self.emit("barge_in", at, played_ms=self.offset // len(SILENCE) * FRAME_MS, **fields)
-        if self.pending is not None:
+        if self.cancel_pending and self.pending is not None:
             cancelled, future = self.pending
             cancelled.set()
             future.cancel()
-        self.pending = None
+            self.pending = None
         self.playback = b""
         self.offset = 0
         self.playing_since = None

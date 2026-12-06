@@ -1,0 +1,299 @@
+"""The integrated call: expJ audio and turn taking driving expL sessions (council plan item 4).
+
+Differences from `call.Call` (kept unchanged as the legacy baseline arm):
+- Speech, tasks and delivery have separate lifecycles. A barge-in stops playback only. Recognition of
+  earlier utterances and backend tasks keep running (plan.md; LOG 31: cancelling lost 66% of tasks).
+- Each final transcript goes through an interpreter (`rules` control, `lm` proposer + verifier, or
+  `legacy-regex` historical reference) on a dedicated non-blocking worker thread into an expL
+  `LiveSession` over a `protocol.Backend`. Several requests can be in flight; corrections revise
+  the right task; results finish out of order; writes require explicit current-revision approval.
+- Speech is planned by the session. Every plan passes the revision and ledger fence before playback
+  starts and on every frame while it plays; a stale reply is cut at once and the current one queued.
+- A reply cut before its figure was heard is redelivered (labelled, so the caller knows which task).
+- Recognition, interpretation, and synthesis run on separate workers so the 20 ms audio loop never blocks.
+"""
+
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import sys
+from time import perf_counter
+
+import numpy as np
+
+from call import END_FRAMES, FRAME_MS, SILENCE, Call
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expL-session-engine"))
+from interpreter import LMInterpreter, LegacyRegexInterpreter, RulesInterpreter, apply  # noqa: E402
+from ledger_backend import LedgerBackend, SyntheticLedger  # noqa: E402
+from live_session import LiveSession, SessionPolicy  # noqa: E402
+
+# A cut counts as having delivered the figure only when almost the whole reply played.
+# Label-first replies end with the figure, so this is conservative: a doubtful cut is redelivered.
+FIGURE_HEARD_FRACTION = 0.97
+
+
+class Transcript:
+    def __init__(self, transcript: str, stt_ms: float):
+        self.transcript, self.stt_ms = transcript, stt_ms
+
+
+def make_session(
+    delays=None,
+    default_delay_ms: float = 200.0,
+    ledger=None,
+    policy: SessionPolicy | None = None,
+    emit=None,
+    *,
+    deliver_cancelled: bool = False,
+    phrasing: str = "label-first",
+    allow_writes: bool = True,
+):
+    backend = LedgerBackend(
+        ledger or SyntheticLedger.default(),
+        default_delay_ms=default_delay_ms,
+        delays=delays,
+        deliver_cancelled=deliver_cancelled,
+        now_fn=lambda: 0.0,
+    )
+    pol = policy or SessionPolicy(phrasing=phrasing, allow_writes=allow_writes)
+    return LiveSession(backend, pol, emit_event=emit)
+
+
+def make_interpreter(name: str, model: str | None = None):
+    if name in ("rules", "tagger-rules"):
+        return RulesInterpreter()
+    if name in ("lm", "qwen-1.7b"):
+        return LMInterpreter(model or "qwen3:1.7b")
+    if name == "legacy-regex":
+        return LegacyRegexInterpreter()
+    raise ValueError(f"Unknown interpreter: {name}")
+
+
+class SessionCall(Call):
+    def __init__(
+        self,
+        recognize,
+        synthesize,
+        threshold: float = 0.009,
+        *,
+        phrasing: str = "label-first",
+        stream_recognize=None,
+        controller=None,
+        interpreter=None,
+        session: LiveSession | None = None,
+        end_frames: int = END_FRAMES,
+        turn_end_fn=None,
+    ):
+        super().__init__(
+            recognize,
+            synthesize,
+            threshold,
+            phrasing,
+            stream_recognize=stream_recognize,
+            controller=controller,
+            end_frames=end_frames,
+            turn_end_fn=turn_end_fn,
+            cancel_pending=False,
+        )
+        self.interpreter = interpreter or RulesInterpreter()
+        self.session = session or make_session(phrasing=phrasing, emit=self._session_event)
+        if session is not None and session._emit_event is None:
+            session._emit_event = self._session_event
+        self.interpret_worker = ThreadPoolExecutor(max_workers=1)
+        self.voice = ThreadPoolExecutor(max_workers=1)
+        self.recognitions = deque()         # (turn, cancelled, future), collected in utterance order
+        self.pending_transcripts = deque()  # (turn, Transcript), interpreted strictly FIFO
+        self.interpret_job = None           # (turn, Transcript, future)
+        self.tts_job = None                 # (plan, future)
+        self.speaking = None                # the plan whose audio is currently playing
+        self.now = 0.0
+        self._step_ms: list[float] = []
+        self.missed_deadlines = 0
+
+    def close(self):
+        super().close()
+        self.interpret_worker.shutdown(wait=True, cancel_futures=True)
+        self.voice.shutdown(wait=True, cancel_futures=True)
+
+    def _session_event(self, event: str, at: float, fields: dict):
+        self.events.put({"event": "session_" + event, "at": at, "turn": self.turn, **fields})
+
+    # Recognition only; the session decides what to say.
+    def speak_reply(self, transcript: str, stt_ms: float, cancelled):
+        if cancelled.is_set() or not transcript:
+            return None
+        return Transcript(transcript, stt_ms)
+
+    def cut(self, at: float, **fields):
+        """No-cancel barge-in: stop playback only. Pending recognitions and tasks continue."""
+        played = self.offset
+        total = len(self.playback)
+        self.emit("barge_in", at, played_ms=played // len(SILENCE) * FRAME_MS, **fields)
+        plan = self.speaking
+        self.playback = b""
+        self.offset = 0
+        self.playing_since = None
+        self.speaking = None
+        if plan is not None:
+            heard = total > 0 and played / total >= FIGURE_HEARD_FRACTION
+            self.session.on_speech_cut(plan, "barge", at, figure_heard=heard)
+            self.emit(
+                "speech_cut", at,
+                speech_id=plan.speech_id, kind=plan.kind, task_id=plan.task_id,
+                figure_heard=heard,
+            )
+        self.session.on_barge_in(at)
+
+    def _caller_active(self) -> bool:
+        return self.utterance is not None or self.streak > 0
+
+    def _run_interpret(self, transcript: str, context: dict):
+        start = perf_counter()
+        action = self.interpreter.interpret(transcript, context)
+        return action, round((perf_counter() - start) * 1_000, 1)
+
+    def _collect_recognitions(self, at: float):
+        if self.pending is not None:
+            self.recognitions.append((self.turn, *self.pending))
+            self.pending = None
+        while self.recognitions and self.recognitions[0][2].done():
+            turn, _, future = self.recognitions.popleft()
+            try:
+                result = future.result()
+            except Exception as error:
+                self.emit("recognition_error", at, detail=str(error))
+                continue
+            if result is None:
+                self.emit("no_transcript", at)
+                continue
+            self.pending_transcripts.append((turn, result))
+
+        # Apply finished interpretation before starting the next so each sees fresh session context.
+        while True:
+            if self.interpret_job is not None:
+                if not self.interpret_job[2].done():
+                    break
+                turn, result, future = self.interpret_job
+                self.interpret_job = None
+                try:
+                    action, interpret_ms = future.result()
+                except Exception as error:
+                    self.emit("interpret_error", at, detail=str(error))
+                else:
+                    apply(self.session, action, at, turn)
+                    self.emit(
+                        "interpreted", at,
+                        transcript=result.transcript, stt_ms=result.stt_ms,
+                        interpret_ms=interpret_ms, action=action,
+                        interpreter=self.interpreter.name,
+                    )
+            if self.interpret_job is None and self.pending_transcripts:
+                turn, result = self.pending_transcripts.popleft()
+                ctx = self.session.context()
+                fut = self.interpret_worker.submit(self._run_interpret, result.transcript, ctx)
+                self.interpret_job = (turn, result, fut)
+                if fut.done():
+                    continue
+            break
+
+    def _start_playback(self, plan, pcm: bytes, at: float, tts_ms: float):
+        self.speaking = plan
+        self.playback = pcm
+        self.offset = 0
+        self.playing_since = at
+        if self.controller is not None:
+            self.controller.start_reply()
+        self.overlap_roll.clear()
+        self.overlap_onset = None
+        self.streak = 0
+        self.emit(
+            "reply", at,
+            speech_id=plan.speech_id, kind=plan.kind, task_id=plan.task_id,
+            revision=plan.revision, ledger_version=plan.ledger_version,
+            speech=plan.text, tts_ms=tts_ms,
+            **{
+                k: v for k, v in plan.meta.items()
+                if k in ("tool", "category", "month", "period", "account", "amount_cents", "currency", "proposal_id")
+            },
+        )
+        self.emit("output_start", at)
+
+    def _synthesize(self, text: str):
+        start = perf_counter()
+        pcm = self.synthesize(text)
+        return pcm, round((perf_counter() - start) * 1_000, 1)
+
+    def timing_stats(self) -> dict:
+        if not self._step_ms:
+            return {"steps": 0, "step_ms_p50": None, "step_ms_p95": None, "step_ms_max": None, "missed_deadlines": 0}
+        arr = np.asarray(self._step_ms, dtype=np.float64)
+        return {
+            "steps": len(self._step_ms),
+            "step_ms_p50": round(float(np.percentile(arr, 50)), 3),
+            "step_ms_p95": round(float(np.percentile(arr, 95)), 3),
+            "step_ms_max": round(float(np.max(arr)), 3),
+            "missed_deadlines": self.missed_deadlines,
+        }
+
+    def step(self, pcm: bytes, at: float):
+        t0 = perf_counter()
+        self.now = at
+        self.listen(pcm, at)
+        self._collect_recognitions(at)
+        self.session.tick(at)
+
+        # Fence while playing: a reply whose task was revised or whose ledger moved stops at once.
+        if self.speaking is not None and self.playback and not self.session.is_speech_valid(self.speaking):
+            plan = self.speaking
+            self.emit("fenced_cut", at, speech_id=plan.speech_id, task_id=plan.task_id, revision=plan.revision)
+            self.session.on_speech_cut(plan, "fence", at)
+            self.playback, self.offset, self.speaking, self.playing_since = b"", 0, None, None
+
+        # Wait briefly while a just-finished caller utterance is still being interpreted so we don't
+        # start speaking an answer that the caller's utterance is about to revise.
+        interpreting = self.interpret_job is not None or bool(self.pending_transcripts)
+        idle = not self.playback and not self._caller_active() and not interpreting
+        if idle and self.tts_job is None:
+            plan = self.session.next_speech(at)
+            if plan is not None:
+                self.tts_job = (plan, self.voice.submit(self._synthesize, plan.text))
+        if idle and self.tts_job is not None and self.tts_job[1].done():
+            plan, future = self.tts_job
+            self.tts_job = None
+            try:
+                pcm_out, tts_ms = future.result()
+            except Exception as error:
+                self.emit("tts_error", at, detail=str(error))
+            else:
+                if self.session.is_speech_valid(plan):
+                    self._start_playback(plan, pcm_out, at, tts_ms)
+                else:
+                    self.emit("fenced_before_playback", at, speech_id=plan.speech_id, task_id=plan.task_id)
+
+        if not self.playback:
+            if self.controller is not None:
+                self.controller.push(pcm, SILENCE, at)
+            out = (SILENCE, None)
+        else:
+            frame = self.playback[self.offset : self.offset + len(SILENCE)]
+            self.offset += len(frame)
+            if self.offset == len(self.playback):
+                plan = self.speaking
+                self.playback, self.offset, self.playing_since, self.speaking = b"", 0, None, None
+                if self.controller is not None:
+                    self.streak = 0
+                    self.overlap_onset = None
+                if plan is not None:
+                    self.session.on_speech_complete(plan, at)
+                self.emit("output_end", at, speech_id=plan.speech_id if plan else None)
+            frame = frame.ljust(len(SILENCE), b"\0")
+            if self.controller is not None:
+                self.controller.push(pcm, frame, at)
+            out = (frame, self.turn)
+
+        dt_ms = (perf_counter() - t0) * 1_000.0
+        self._step_ms.append(dt_ms)
+        if dt_ms > FRAME_MS:
+            self.missed_deadlines += 1
+        return out

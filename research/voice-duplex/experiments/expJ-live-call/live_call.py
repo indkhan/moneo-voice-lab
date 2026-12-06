@@ -1,6 +1,7 @@
 """Run the local Windows live call or a reproducible paced replay."""
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -9,10 +10,28 @@ from time import perf_counter, sleep
 from amount_audit import audit_amounts
 from audio import NemotronRecognizer, Wasapi, list_devices, recognizer, speak
 from call import Call, FRAME_MS, PHRASINGS
+from gpu_budget import GpuBudgetError, GpuBudgetMonitor, nvidia_smi_snapshot
 from replay import OverlapReplay, Replay, measure, pace
 
 NEMOTRON_NAME = "nemotron-3.5-asr-streaming-0.6b"
 NEMOTRON_PATH = Path.home() / "moneo-voice-tests" / "models" / NEMOTRON_NAME / f"{NEMOTRON_NAME}-Q8_0.gguf"
+
+
+def gpu_mib():
+    """Dedicated GPU memory in use (MiB), or None without nvidia-smi."""
+    snap = nvidia_smi_snapshot()
+    return {"used": int(snap["used_mib"]), "total": int(snap["total_mib"])} if snap else None
+
+
+def resolve_locked_student():
+    """Resolve and SHA-256-verify the promoted expQ Q3 student export (LOG 47)."""
+    q3 = Path(__file__).resolve().parents[4] / "audio" / "experiments" / "expQ" / "q3"
+    lock = json.loads((q3 / "lock.json").read_text(encoding="utf-8"))
+    export = q3 / "fit" / lock["export"]
+    actual_sha = hashlib.sha256(export.read_bytes()).hexdigest()
+    if actual_sha != lock["sha"]:
+        raise RuntimeError(f"Q3 student export SHA mismatch: {actual_sha[:12]} != {lock['sha'][:12]}")
+    return f"student:{export}", lock["sha"]
 
 
 def log(event):
@@ -118,19 +137,28 @@ def main():
     replay.add_argument("--backchannel", default="Mm-hmm.", help="--overlap: what the fixture says over the reply")
     replay.add_argument("--mix-mic", action="store_true", help="--overlap --hardware: add the real microphone to the fixture")
     for mode in (live, replay):
-        mode.add_argument("--asr", choices=("whisper", "nemotron"), default="whisper",
-                          help="endpoint Whisper or streaming Nemotron 3.5")
+        mode.add_argument("--engine", choices=("session", "legacy"),
+                          help="session (live default): integrated expL call, council plan item 4; legacy (replay default): the original single-reply call")
+        mode.add_argument("--interpreter", choices=("rules", "lm", "legacy-regex"), default="rules",
+                          help="session engine: tagger + rules control, local <=1.7B LM proposer + verifier, or legacy-regex historical reference")
+        mode.add_argument("--lm-model", default="qwen3:1.7b", help="Ollama model for --interpreter lm")
+        mode.add_argument("--read-only", action="store_true", help="refuse writes instead of approval-gated sandbox writes")
+        mode.add_argument("--asr", choices=("whisper", "nemotron"), default="nemotron",
+                          help="streaming Nemotron 3.5 (default) or endpoint Whisper")
         mode.add_argument("--resampler", choices=("fir", "linear"), default="linear",
                           help="16/48 kHz conversion: stateful FIR or the original linear/box path")
-        mode.add_argument("--phrasing", choices=PHRASINGS, default="context-first", help="order of figure and context")
+        mode.add_argument("--phrasing", choices=PHRASINGS, default=None,
+                          help="order of figure and context (default: label-first in session, context-first in legacy)")
         mode.add_argument("--input-device", type=int, help="WASAPI input index")
         mode.add_argument("--output-device", type=int, help="WASAPI output index")
         mode.add_argument("--model", help="Whisper model name/path or local Nemotron GGUF path")
         mode.add_argument("--download-model", action="store_true", help="allow Whisper model downloads on startup")
         mode.add_argument("--threshold", type=float, default=0.009, help="voice RMS threshold, 0 to 1")
-        mode.add_argument("--controller", help="echo-aware barge-in: student (recommended, LOG 47), head-r3, full-r3, head, released, head-int8, head-gpu, expP weights, or student:<expQ export>")
+        mode.add_argument("--controller", default="student",
+                          help="echo-aware barge-in: student (default, LOG 47), none, head-r3, full-r3, head, released, head-int8, head-gpu, expP weights, or student:<expQ export>")
         mode.add_argument("--controller-threshold", type=float, default=0.5, help="P(STOP) that cuts a playing reply")
-        mode.add_argument("--controller-threads", type=int, default=4, help="CPU threads for the controller")
+        mode.add_argument("--controller-threads", type=int, default=2, help="CPU threads for the controller (2 for student)")
+        mode.add_argument("--no-gpu-budget", action="store_true", help="disable failing on GPU budget breach/spill")
     args = parser.parse_args()
     if args.mode == "devices":
         list_devices()
@@ -144,40 +172,97 @@ def main():
     if args.mode == "replay" and (args.interrupt_after_ms <= 0 or args.interrupt_after_ms % FRAME_MS):
         parser.error(f"--interrupt-after-ms must be a positive multiple of {FRAME_MS}")
 
+    if args.engine is None:
+        args.engine = "session" if args.mode == "live" else "legacy"
+    if args.phrasing is None:
+        args.phrasing = "label-first" if args.engine == "session" else "context-first"
+    if args.mode == "replay" and args.engine == "session":
+        parser.error("use session_replay.py (or expS-callbench) to replay the integrated session engine")
+
     call = None
     stream_recognize = None
+    gpu_monitor = GpuBudgetMonitor(
+        check_ollama=(args.engine == "session" and args.interpreter == "lm"),
+        enforce=not args.no_gpu_budget,
+    )
+    gpu_report = None
     try:
+        gpu_baseline = gpu_monitor.start()
         recognize = None
         if args.asr == "nemotron":
             stream_recognize = NemotronRecognizer(args.model or NEMOTRON_PATH)
         else:
             recognize = recognizer(args.model or "tiny.en", args.download_model)
         controller = None
+        student_sha = None
+        if args.controller in ("", "none"):
+            args.controller = None
         if args.controller == "student":
-            # The promoted expQ student (LOG 47): the export locked in audio/experiments/expQ/q3/lock.json.
-            q3 = Path(__file__).resolve().parents[4] / "audio" / "experiments" / "expQ" / "q3"
-            lock = json.loads((q3 / "lock.json").read_text())
-            args.controller = f"student:{q3 / 'fit' / lock['export']}"
+            args.controller, student_sha = resolve_locked_student()
         if args.controller:
             from overlap import OverlapController
             if args.controller in ("head-int8", "head-gpu") or args.controller.startswith("student:"):
                 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expQ-controller-distill"))
                 from q_adapter import ExperimentController as OverlapController
             controller = OverlapController(args.controller, args.controller_threshold, args.controller_threads)
-        call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize,
-                    controller=controller)
+        if args.engine == "session":
+            from session_call import SessionCall, make_interpreter, make_session
+            interp = make_interpreter(args.interpreter, args.lm_model)
+            if hasattr(interp, "warm_up"):
+                interp.warm_up()
+                gpu_monitor.mark_warmed()
+            session = make_session(phrasing=args.phrasing, allow_writes=not args.read_only)
+            call = SessionCall(
+                recognize, speak, args.threshold, phrasing=args.phrasing,
+                stream_recognize=stream_recognize, controller=controller,
+                interpreter=interp, session=session,
+            )
+        else:
+            call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize,
+                        controller=controller)
+        log({
+            "event": "call_config",
+            "engine": args.engine,
+            "interpreter": args.interpreter if args.engine == "session" else None,
+            "lm_model": args.lm_model if (args.engine == "session" and args.interpreter == "lm") else None,
+            "asr": args.asr,
+            "phrasing": args.phrasing,
+            "controller": args.controller,
+            "student_sha": student_sha[:12] if student_sha else None,
+            "gpu_baseline": gpu_baseline,
+        })
         if args.mode == "live":
             hardware(call, args)
         else:
             run_replay(call, args)
+        gpu_report = gpu_monitor.stop()
+        log({"event": "gpu_budget", **gpu_report})
+        if gpu_monitor.enforce and not gpu_report["passed"]:
+            raise GpuBudgetError("; ".join(gpu_report["failures"]))
     except KeyboardInterrupt:
         return 130
     except (RuntimeError, OSError, ValueError) as error:
         print(f"expJ: {error}", file=sys.stderr)
         return 1
     finally:
+        if gpu_report is None:
+            gpu_report = gpu_monitor.stop()
+            log({"event": "gpu_budget", **gpu_report})
+        gpu_monitor.close()
         if call:
             call.close()
+            if hasattr(call, "session"):
+                interp_stats = (
+                    call.interpreter.summary_stats()
+                    if hasattr(call.interpreter, "summary_stats")
+                    else getattr(call.interpreter, "stats", None)
+                )
+                log({
+                    "event": "session_stats",
+                    **call.session.stats,
+                    "timing": call.timing_stats(),
+                    "interpreter_stats": interp_stats,
+                })
             if call.controller is not None:
                 log({"event": "controller_stats", **call.controller.stats()})
                 call.controller.close()

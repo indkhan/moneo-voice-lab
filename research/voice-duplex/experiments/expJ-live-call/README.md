@@ -167,3 +167,36 @@ Hypothesis: the output path upsamples 16 to 48 kHz by linear interpolation, and 
 | Context-first, cut 4,980 ms | 0.906 / 0.91–0.92 | 0.858 / 0.85–0.86 |
 
 The hypothesis was refuted. FIR lowered correlation by about 0.05, failed in the same cases, and left onset times unchanged within run-to-run noise. The fixed ceiling of about 0.85–0.95 more likely comes from the endpoint's own processing in the shared-mode mix, such as Realtek enhancements. That was not tested. The default stays `linear` so earlier results remain comparable. FIR is still the cleaner signal path, but no audible benefit has been measured.
+
+## Integrated call (Plan item 4, LOG 49)
+
+`live_call.py live` now defaults to the integrated session call (`--engine session`):
+- **No-cancel barge-in (`session_call.py`):** interrupting stops playback only; earlier recognitions and background tasks continue, and cut results are redelivered unless superseded.
+- **expL session engine (`../expL-session-engine/live_session.py`, `ledger_backend.py`):** concurrent tasks with identity and revision, revision/cancel/ledger fencing before and during speech, out-of-order completion, clarification on ambiguous referents, and explicit current-revision approval for sandbox writes (backchannels never approve).
+- **Interpreters (`--interpreter`):** `rules` (default CPU tagger + rules control with mandatory abstention), `lm` (`qwen3:1.7b` via Ollama behind a deterministic verifier on an async worker thread), and `legacy-regex` (historical reference only).
+- **Defaults & GPU guard:** `--asr nemotron`, `--controller student` (SHA-256 verified against `audio/experiments/expQ/q3/lock.json`), `--controller-threads 2`, `--phrasing label-first`. `gpu_budget.py` measures desktop p95 before loading models and enforces `6144 MiB - desktop_p95 - 300 MiB` plus zero shared-memory spill.
+- **CallBench v0 adapter:** `callbench_adapter.py` (`IntegratedCallArm`) implements `../expS-callbench/arm_interface.py`'s `CallBenchArm` contract with pluggable turn-end (`end_frames`, `turn_end_fn`) and TTS (`synthesize`).
+
+Launch a live call for a person (use headphones or echo-safe placement; `Ctrl+C` to exit):
+
+```powershell
+# Default: Nemotron + Q3 student + tagger/rules control (CPU-only, label-first, approval-gated sandbox writes)
+.\.venv\Scripts\python.exe live_call.py live
+
+# Challenger interpreter: Qwen3 1.7B proposer + deterministic verifier (requires local Ollama running)
+.\.venv\Scripts\python.exe live_call.py live --interpreter lm --lm-model qwen3:1.7b
+
+# Optional: pick explicit WASAPI devices from `live_call.py devices`, or disable sandbox writes
+.\.venv\Scripts\python.exe live_call.py devices
+.\.venv\Scripts\python.exe live_call.py live --input-device 12 --output-device 11 --read-only
+```
+
+Timed two-task synthetic replays and proposer benchmark:
+
+```powershell
+.\.venv\Scripts\python.exe -B -m unittest test_call test_session_call -v
+.\.venv\Scripts\python.exe -B session_replay.py --proposer-eval --interpreter rules
+.\.venv\Scripts\python.exe -B session_replay.py --proposer-eval --interpreter lm --lm-model qwen3:1.7b
+.\.venv\Scripts\python.exe -B session_replay.py --interpreter rules
+.\.venv\Scripts\python.exe -B session_replay.py --interpreter lm --lm-model qwen3:1.7b
+```

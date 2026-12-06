@@ -1,0 +1,270 @@
+"""CallBench v0 arm adapter for the integrated expJ + expL call (Plan item 4).
+
+Implements `expS-callbench/arm_interface.py`'s `CallBenchArm` protocol directly:
+  - `arm_id`, `metadata`
+  - `start_call(ctx)` -> fresh per-call `LiveSession` + `SessionCall` bound to `ctx.backend`,
+    `ctx.ontology`, and `ctx.initial_ledger_version`
+  - `step(mic_pcm, at) -> bytes` -> non-blocking 20 ms tick (tracks per-tick deadline misses)
+  - `on_ledger_update(ledger_version, at)` -> immediate ledger snapshot fence notification
+  - `drain_events()` -> structured events including `clarify_prompt` and `proposal_prompt`
+  - `end_call() -> dict` -> releases per-call workers and returns GPU/timing/session telemetry
+
+Reusable heavy models (Nemotron recognizer, Q3 student controller) stay warm across calls
+within one arm instance while per-call session, recognition, and controller state reset cleanly.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+from typing import Any
+
+from audio import NemotronRecognizer, recognizer as whisper_recognizer, speak
+from call import END_FRAMES, SILENCE
+from gpu_budget import GpuBudgetMonitor
+from live_call import NEMOTRON_PATH, resolve_locked_student
+from session_call import SessionCall, make_interpreter
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expL-session-engine"))
+from live_session import LiveSession, SessionPolicy  # noqa: E402
+from protocol import BackendEvent  # noqa: E402
+
+
+class _BackendAdapter:
+    """Normalizes CallBenchBackend events to expL protocol.BackendEvent if needed."""
+
+    def __init__(self, backend: Any):
+        self._inner = backend
+        self.capabilities = getattr(backend, "capabilities", frozenset({"cancel", "revise"}))
+
+    def connect(self, emit):
+        def _forward(ev):
+            payload = dict(getattr(ev, "payload", {}) or {})
+            if hasattr(ev, "ledger_version") and "ledger_version" not in payload:
+                payload["ledger_version"] = ev.ledger_version
+            if isinstance(ev, BackendEvent) and payload == ev.payload:
+                emit(ev)
+            else:
+                emit(BackendEvent(
+                    kind=ev.kind,
+                    attempt_id=getattr(ev, "attempt_id", ""),
+                    task_id=getattr(ev, "task_id", ""),
+                    revision=int(getattr(ev, "revision", 0)),
+                    payload=payload,
+                ))
+
+        self._inner.connect(_forward)
+
+    def submit(self, request):
+        return self._inner.submit(request)
+
+    def cancel(self, attempt_id: str):
+        return self._inner.cancel(attempt_id)
+
+    def revise(self, attempt_id: str, request) -> bool:
+        return bool(self._inner.revise(attempt_id, request))
+
+    def poll(self, now: float):
+        if hasattr(self._inner, "poll"):
+            return self._inner.poll(now)
+        return 0
+
+    def __getattr__(self, name: str):
+        return getattr(self._inner, name)
+
+
+class IntegratedCallArm:
+    """CallBenchArm wrapper around SessionCall + expL LiveSession."""
+
+    def __init__(
+        self,
+        *,
+        interpreter: str = "rules",
+        lm_model: str = "qwen3:1.7b",
+        asr: str = "nemotron",
+        asr_model: str | Path | None = None,
+        controller: str = "student",
+        controller_threshold: float = 0.5,
+        controller_threads: int = 2,
+        phrasing: str = "label-first",
+        allow_writes: bool = True,
+        threshold: float = 0.009,
+        end_frames: int = END_FRAMES,
+        turn_end_fn=None,
+        synthesize=None,
+        recognize=None,
+        stream_recognize=None,
+        arm_id: str | None = None,
+        enforce_gpu_budget: bool = True,
+    ):
+        self.interpreter_name = interpreter
+        self.lm_model = lm_model
+        self.asr_name = asr
+        self.controller_spec = controller
+        self.phrasing = phrasing
+        self.allow_writes = allow_writes
+        self.threshold = threshold
+        self.end_frames = end_frames
+        self.turn_end_fn = turn_end_fn
+        self.synthesize = synthesize or speak
+        self.enforce_gpu_budget = enforce_gpu_budget
+
+        self.arm_id = arm_id or f"integrated_{interpreter}_{asr}_{controller}"
+        self._owns_stream_rec = False
+        self._owns_controller = False
+        self.student_sha: str | None = None
+
+        # Recognizer (shared across calls; reset per turn)
+        if recognize is not None or stream_recognize is not None:
+            self._recognize = recognize
+            self._stream_recognize = stream_recognize
+        elif asr == "nemotron":
+            self._recognize = None
+            self._stream_recognize = NemotronRecognizer(asr_model or NEMOTRON_PATH)
+            self._owns_stream_rec = True
+        elif asr == "whisper":
+            self._recognize = whisper_recognizer(str(asr_model or "tiny.en"), download=False)
+            self._stream_recognize = None
+        else:
+            raise ValueError(f"Unsupported ASR: {asr}")
+
+        # Barge-in controller (shared across calls; state reset at start_call)
+        self._controller = None
+        if controller and controller != "none":
+            spec = controller
+            if spec == "student":
+                spec, self.student_sha = resolve_locked_student()
+            if spec in ("head-int8", "head-gpu") or spec.startswith("student:"):
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expQ-controller-distill"))
+                from q_adapter import ExperimentController as CtlCls
+            else:
+                from overlap import OverlapController as CtlCls
+            self._controller = CtlCls(spec, controller_threshold, controller_threads)
+            self._owns_controller = True
+
+        self._interpreter = make_interpreter(interpreter, lm_model)
+        self._gpu_monitor: GpuBudgetMonitor | None = None
+        self._call: SessionCall | None = None
+        self._session: LiveSession | None = None
+        self._call_id: str | None = None
+        self._pending_events: list[dict[str, Any]] = []
+
+        self.metadata: dict[str, Any] = {
+            "arm_id": self.arm_id,
+            "engine": "session",
+            "interpreter": interpreter,
+            "lm_model": lm_model if interpreter in ("lm", "qwen-1.7b") else None,
+            "asr": asr,
+            "controller": controller,
+            "student_sha": self.student_sha[:12] if self.student_sha else None,
+            "phrasing": phrasing,
+            "tts": getattr(self.synthesize, "__name__", str(self.synthesize)),
+            "end_frames": end_frames,
+            "allow_writes": allow_writes,
+        }
+
+    def start_call(self, ctx: Any) -> None:
+        """Create a fresh per-call LiveSession + SessionCall bound to ctx."""
+        if self._call is not None:
+            self.end_call()
+        self._call_id = getattr(ctx, "call_id", "call")
+        self._pending_events = []
+
+        if self._controller is not None:
+            self._controller.reset()
+
+        self._gpu_monitor = GpuBudgetMonitor(
+            check_ollama=(self.interpreter_name in ("lm", "qwen-1.7b")),
+            enforce=self.enforce_gpu_budget,
+        )
+        self._gpu_monitor.start()
+        if hasattr(self._interpreter, "warm_up") and getattr(self._interpreter, "stats", {}).get("proposed", 0) == 0:
+            self._interpreter.warm_up()
+            self._gpu_monitor.mark_warmed()
+
+        backend = _BackendAdapter(ctx.backend)
+        ontology = dict(getattr(ctx, "ontology", {}) or {})
+        init_ver = int(getattr(ctx, "initial_ledger_version", 1))
+        policy = SessionPolicy(phrasing=self.phrasing, allow_writes=self.allow_writes)
+        self._session = LiveSession(
+            backend,
+            policy,
+            ontology=ontology or None,
+            initial_ledger_version=init_ver,
+        )
+        self._call = SessionCall(
+            self._recognize,
+            self.synthesize,
+            self.threshold,
+            phrasing=self.phrasing,
+            stream_recognize=self._stream_recognize,
+            controller=self._controller,
+            interpreter=self._interpreter,
+            session=self._session,
+            end_frames=self.end_frames,
+            turn_end_fn=self.turn_end_fn,
+        )
+
+    def step(self, mic_pcm: bytes, at: float) -> bytes:
+        if self._call is None:
+            return SILENCE
+        out_pcm, _ = self._call.step(mic_pcm, at)
+        return out_pcm
+
+    def on_ledger_update(self, ledger_version: int, at: float) -> None:
+        if self._session is None:
+            return
+        self._session._enqueue_backend_event(
+            BackendEvent("ledger", payload={"version": int(ledger_version)})
+        )
+        self._session.tick(at)
+
+    def drain_events(self) -> list[dict[str, Any]]:
+        if self._call is None:
+            return []
+        raw = self._call.drain_events()
+        out: list[dict[str, Any]] = []
+        for ev in raw:
+            out.append(ev)
+            if ev.get("event") == "reply":
+                if ev.get("kind") == "clarify":
+                    out.append({"event": "clarify_prompt", "at": ev["at"], "speech": ev.get("speech")})
+                elif ev.get("kind") == "approval_prompt":
+                    out.append({
+                        "event": "proposal_prompt",
+                        "at": ev["at"],
+                        "proposal_id": ev.get("proposal_id"),
+                        "speech": ev.get("speech"),
+                    })
+        return out
+
+    def end_call(self) -> dict[str, Any]:
+        telemetry: dict[str, Any] = {"call_id": self._call_id, "arm_id": self.arm_id}
+        if self._call is not None:
+            self._call.close()
+            telemetry["timing"] = self._call.timing_stats()
+            telemetry["session_stats"] = dict(self._session.stats) if self._session else {}
+            if hasattr(self._interpreter, "summary_stats"):
+                telemetry["interpreter_stats"] = self._interpreter.summary_stats()
+            else:
+                telemetry["interpreter_stats"] = dict(getattr(self._interpreter, "stats", {}))
+            if self._controller is not None:
+                telemetry["controller_stats"] = self._controller.stats()
+            self._call = None
+            self._session = None
+        if self._gpu_monitor is not None:
+            gpu_rep = self._gpu_monitor.stop()
+            self._gpu_monitor.close()
+            self._gpu_monitor = None
+            telemetry["gpu_budget"] = gpu_rep
+        return telemetry
+
+    def close(self) -> None:
+        if self._call is not None:
+            self.end_call()
+        if self._owns_controller and self._controller is not None:
+            self._controller.close()
+            self._controller = None
+        if self._owns_stream_rec and self._stream_recognize is not None:
+            self._stream_recognize.close()
+            self._stream_recognize = None
