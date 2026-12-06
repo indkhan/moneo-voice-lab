@@ -45,6 +45,7 @@ class SessionPolicy:
     include_details: bool = False      # append individual transaction amounts
     revise_in_place: bool = True
     gap_s: float = 0.0
+    answer_wait_s: float = 2.0
 
 
 @dataclass
@@ -112,6 +113,7 @@ class LiveSession:
         policy: SessionPolicy | None = None,
         *,
         ontology: dict | None = None,
+        initial_ledger_version: int | None = None,
         emit_event: Callable[[str, float, dict], None] | None = None,
     ):
         self.backend = backend
@@ -137,7 +139,11 @@ class LiveSession:
         self.immediate: list[SpeechPlan] = []
         self.mentions: list[str] = []
         self.focus: str | None = None
-        self.known_ledger: int = getattr(getattr(backend, "ledger", None), "version", 0)
+        self.known_ledger: int = (
+            int(initial_ledger_version)
+            if initial_ledger_version is not None
+            else getattr(getattr(backend, "ledger", None), "version", 0)
+        )
         self.pending_clarification: PendingClarification | None = None
         self.pending_approval: PendingWriteProposal | None = None
         self.proposals: list[PendingWriteProposal] = []
@@ -622,8 +628,11 @@ class LiveSession:
         self.tasks[task_id] = task
         self._mention(task_id)
         self.focus = task_id
+        prop_id = f"p{self._write_seq}_r{task.revision}"
+        if hasattr(self.backend, "propose_write"):
+            prop_id = str(self.backend.propose_write(task_id, task.revision, dict(slots)))
         proposal = PendingWriteProposal(
-            proposal_id=f"p{self._write_seq}_r{task.revision}",
+            proposal_id=prop_id,
             task_id=task_id,
             revision=task.revision,
             op=op,
@@ -652,8 +661,11 @@ class LiveSession:
             self.pending_approval.state = "superseded"
         task.revision += 1
         task.slots = {**task.slots, **changes}
+        prop_id = f"{task.id}_r{task.revision}"
+        if hasattr(self.backend, "propose_write"):
+            prop_id = str(self.backend.propose_write(task.id, task.revision, dict(task.slots)))
         proposal = PendingWriteProposal(
-            proposal_id=f"{task.id}_r{task.revision}",
+            proposal_id=prop_id,
             task_id=task.id,
             revision=task.revision,
             op=task.op,
@@ -719,6 +731,21 @@ class LiveSession:
         )
         task.slots["approved_revision"] = task.revision
         task.slots["proposal_id"] = prop.proposal_id
+        if hasattr(self.backend, "confirm_write"):
+            res = self.backend.confirm_write(prop.proposal_id)
+            if isinstance(res, dict):
+                result = {**task.slots, **res, "revision": task.revision}
+                task.result = result
+                task.delivered_rev = task.revision
+                prop.state = "executed"
+                self._log("write_executed", at, task_id=task.id, revision=task.revision, write=result)
+                self._queue_immediate(SpeechPlan(
+                    self._next_speech_id(), "write_result", self._format_write_done(result),
+                    task_id=task.id, revision=task.revision,
+                    ledger_version=int(result.get("ledger_version", self.known_ledger)),
+                    result=result,
+                ))
+                return
         self._submit(task, at)
 
     def _decline_write(self, at: float, turn: int) -> None:
@@ -728,6 +755,8 @@ class LiveSession:
         prop.state = "declined"
         self.pending_approval = None
         self.stats["declined_writes"] += 1
+        if hasattr(self.backend, "decline_write"):
+            self.backend.decline_write(prop.proposal_id)
         task = self.tasks.get(prop.task_id)
         if task is not None:
             task.cancelled = True
@@ -916,6 +945,8 @@ class LiveSession:
         )
 
     def on_speech_complete(self, plan: SpeechPlan, at: float) -> None:
+        if plan.kind in ("clarify", "approval_prompt"):
+            self.quiet_until = max(self.quiet_until, at + self.policy.answer_wait_s)
         if plan.kind == "result" and plan.task_id in self.tasks:
             task = self.tasks[plan.task_id]
             task.delivered_rev = plan.revision
@@ -956,20 +987,26 @@ class LiveSession:
             return task
 
     def _peek_ready_task(self) -> SessionTask | None:
+        # Hold back tasks whose referent is under active clarification so we never speak a candidate
+        # the caller is trying to revise before they tell us which task they meant.
+        blocked = set(self.pending_clarification.candidates) if self.pending_clarification is not None else set()
+        eligible = [tid for tid in self.ready if tid not in blocked]
+        if not eligible:
+            return None
         if self.policy.order == "request":
             open_tasks = [
                 t for t in sorted(self.tasks.values(), key=lambda t: t.created_at)
                 if t.kind == "read" and not t.cancelled and not t.failed and t.delivered_rev != t.revision
             ]
             for task in open_tasks:
-                if task.id in self.ready:
+                if task.id in eligible:
                     return task
-                if task.result is None:
+                if task.result is None or task.id in blocked:
                     return None
             return None
-        if self.policy.order == "focus" and self.focus in self.ready:
+        if self.policy.order == "focus" and self.focus in eligible:
             return self.tasks[self.focus]
-        return self.tasks[self.ready[0]] if self.ready else None
+        return self.tasks[eligible[0]]
 
     def _queue_immediate(self, plan: SpeechPlan) -> None:
         self.immediate.append(plan)
