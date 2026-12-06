@@ -861,3 +861,37 @@ Built and ran Council Plan item 2 ([expR-strong-references](experiments/expR-str
   - **Runtime & queue note:** `cohere` decoded `1076.3 s` of audio in `74.8 s` (RTF `0.0695`, peak VRAM `3183 MiB`), `voxtral` in `507.9 s` (RTF `0.4719`, peak VRAM `4416 MiB`, `0` failed clips). A scheduled queue restart briefly spawned a duplicate `run_corpus.py` process (stopped mid-run after peaking VRAM at `5363 MiB`); all 239 clip caches per validated referee completed cleanly.
 
 Not independently re-checked.
+
+## 49. expJ + expL integrated call: no-cancel barge-in, fenced sessions, two interpreter arms, and CallBench adapter (2026-12-06)
+
+Implemented Council Plan item 4 across [expL-session-engine](experiments/expL-session-engine/) (`ledger_backend.py`, `live_session.py`, `interpreter.py`) and [expJ-live-call](experiments/expJ-live-call/) (`session_call.py`, `gpu_budget.py`, `callbench_adapter.py`, `session_replay.py`, `live_call.py`, `call.py`). **Evidence level: synthetic timed software replay** (SAPI David caller, SAPI Zira assistant, real streaming Nemotron 3.5 0.6B Q8_0 on 4 CPU threads, real SHA-256-verified expQ Q3 138k student `c034e8ec06a0` on 2 CPU threads, and real Ollama `qwen3:1.7b` Q4_K_M on RTX 3050 6 GB). Not a device capture and not CallBench held-out.
+
+- **Architecture changes.**
+  - **No-cancel barge-in:** `SessionCall.cut()` stops playback only; earlier recognitions and background expL tasks continue, and cut results whose figure had not finished (`< 97%` played) are re-queued for redelivery unless superseded.
+  - **expL sessions & fencing:** `LiveSession` manages concurrent tasks with identity and revision over `protocol.Backend` (`LedgerBackend` over `SyntheticLedger` with configurable per-request delays and `deliver_cancelled=True` obsolete-event stress mode). Every result passes revision, cancellation, and ledger-version fences at arrival, before TTS playback, and on every 20 ms playback frame. Pending clarification candidates are held back from playback until disambiguated (`answer_wait_s=2.0`). Writes require explicit current-revision approval; backchannels (`"Okay."`, `"Mm-hmm."`, `"Yeah."`, `"Sure."`) never approve.
+  - **Non-blocking audio loop:** recognition, interpretation (`interpret_worker`), and synthesis run off the 20 ms frame thread; every tick logs `step_ms` and counts missed 20 ms deadlines. Turn-end (`end_frames`, `turn_end_fn`) and TTS (`synthesize`) remain pluggable for items 5–6.
+  - **Defaults & CallBench v0 adapter:** `live_call.py live` now defaults to `--engine session`, `--asr nemotron`, `--controller student` (SHA-256 checked against `audio/experiments/expQ/q3/lock.json`), `--controller-threads 2`, `--phrasing label-first`, `--interpreter rules`. `IntegratedCallArm` (`callbench_adapter.py`) implements `expS-callbench/arm_interface.py`'s `CallBenchArm` protocol.
+  - **Per-session GPU memory monitor (`gpu_budget.py`):** discovers the RTX 3050 adapter LUID via DXGI, measures desktop p95 dedicated and shared usage via Windows PDH (~0.2 ms/sample) before loading models, cross-checks `nvidia-smi` and Ollama `/api/ps`, and fails any run exceeding `6144 MiB - desktop_p95 - 300 MiB` or spilling into shared/CPU memory.
+- **Interpreter arms (30-utterance proposer benchmark spanning all 10 CallBench strata, `session_replay.py --proposer-eval`):**
+
+  | Arm | Exact | Wrong proposals | Latency p50 / p95 | Bar (`≥ 90%` exact, `≤ 1%` wrong) |
+  |---|---:|---:|---:|---|
+  | `rules` (CPU tagger + rules control) | **30/30 (100.0%)** | **0/30 (0.0%)** | 0.1 / 0.3 ms | Pass |
+  | `lm` (`qwen3:1.7b` + deterministic verifier) | **25/30 (83.3%)** | **0/30 (0.0%)** | 223.2 / 502.1 ms | **Fail coverage** (`< 90%`; `0%` wrong) |
+  | `legacy-regex` (historical reference) | 7/30 (23.3%) | 0/30 (0.0%) | 0.0 / 0.0 ms | Fail coverage |
+
+  The deterministic verifier kept wrong proposals at `0/30` on `qwen3:1.7b` (blocking e.g. a wrong minor-unit conversion on `"Transfer forty euros to savings."` and `cancel` vs `decline_write`), never hiding rejections behind a silent rules fallback.
+- **9-scenario real-audio timed synthetic replay (`session_replay.py`; Nemotron + Q3 student + SAPI, 51 unit tests pass across `expL` (27) and `expJ` (24)):**
+  Scenarios: `out-of-order`, `correction-during-read` (`deliver_cancelled=True`), `barge-in-new-request`, `barge-in-revision`, `barge-in-correct-during-answer`, `ambiguous-clarification`, `ledger-advance-fence`, `write-approval-and-decline`, `unsupported-and-small-talk`.
+
+  | Arm | Scenarios passed | Stale / wrong / unauthorized | Missed 20 ms deadlines | Max `step_ms` | Desktop p95 / peak dedicated (budget) | Shared peak / post-warmup growth | Ollama VRAM / offload |
+  |---|---:|---:|---:|---:|---|---|---|
+  | `rules` (control) | **9/9** | **0 / 0 / 0** | **0** (9,752 ticks) | 4.24 ms | 1,449.6 / 1,566.6 MiB (4,394.4 MiB) | 180.1 MiB / n/a (CPU-only) | n/a |
+  | `lm` (`qwen3:1.7b` + verifier) | **8/9** | **0 / 0 / 0** | **0** (10,884 ticks) | 1.26 ms | 1,499.9 / 3,730.2 MiB (4,344.1 MiB) | 388.4 MiB / +13.5 MiB | 1,345.2 / **0.0 MiB** |
+
+  - `lm` passed `8/9` real-audio scenarios (including out-of-order, mid-read correction with obsolete delivery, all three barge-in scenarios, ambiguous clarification, ledger advance fencing, and unsupported+small-talk) with `0` stale/wrong/unauthorized outcomes and `0` missed 20 ms audio deadlines (`377.1 / 726.1 ms` p50/p95 off-thread LM latency). Its 1 failure (`write-approval-and-decline`) occurred because `qwen3:1.7b` proposed an invalid write on `"Transfer fifty euros to savings."` and the verifier safely abstained (`0` unauthorized writes).
+  - **WDDM shared-memory note:** on Windows 11 WDDM, Ollama's CUDA runner allocates a fixed `~264 MiB` shared pinned-host buffer when loading `qwen3:1.7b` (`1,467.1 MiB` dedicated, `1,345.2 / 1,345.2 MiB` in VRAM, `0.0 MiB` offloaded, with `> 2.4 GiB` VRAM free); post-warmup inference shared growth was `+13.5 MiB` (within the `64 MiB` spill threshold).
+  - **Reading (provisional pending CallBench v0 20-call dev):** untuned `qwen3:1.7b` + verifier is safe (`0%` wrong) and fits the GPU slot with zero missed deadlines, but misses the `90%` proposer coverage bar (`83.3%`, `8/9` replay) vs `rules` (`100%`, `9/9`). `rules` stays the default foreground interpreter while both arms remain selectable via `--interpreter rules|lm` for CallBench dev selection.
+- **Limits.** Event-level scoring of synthetic SAPI audio (not blind two-referee loopback decoding, which CallBench v0 provides); comma-separated SAPI pauses (`> 360 ms`) still split turns under the out-of-scope `END_FRAMES=18` silence detector (Plan item 6). Private receipts under `audio/experiments/expJ/integrated-call/`.
+
+Not independently re-checked.
