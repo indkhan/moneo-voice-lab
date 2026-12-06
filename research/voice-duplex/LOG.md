@@ -1039,3 +1039,34 @@ Built and ran `expJ-live-call/confirm_check_eval.py` on all **40 real human dev 
 - **Decision (Plan item 7):** Drop both endpoint confirm-check arms as live defaults. Streaming Nemotron 3.5 (CPU, 4 threads) remains the sole foreground recognizer; the entire default live stack (`Nemotron` + `Q3 student` + `SAVA turn-end` + `rules` + `SAPI span-safe-repair`) stays **100% CPU-only (`0 MiB` added GPU VRAM)**, keeping the RTX 3050 GPU slot free for `head-gpu` fallback if device capture requires it. Private receipts under `audio/experiments/expJ/confirm-check-dev/`.
 
 Not independently re-checked.
+
+## 55. Final default stack on CallBench v0 dev (items 4–7 integrated): `20/20` safe (`0` wrong, `0` stale, `0` unresolved, `0` fragments), `30/32` exact reads, `2/2` S07 pause controls, 100% CPU-only (2026-12-06)
+
+Re-ran the frozen 20-call CallBench v0 dev split (`expS-callbench/runner.py`, all `FREEZE.json` SHA-256 digests verified unchanged; sealed split untouched) with the final default stack selected across LOG 51–54: `--engine session --asr nemotron --controller student --controller-threads 2 --interpreter rules --turn-end sava --cut-policy span-safe-repair --tts sapi --phrasing label-first`. **Evidence level: synthetic timed software replay + two-referee strong-model scoring** (`granite-speech-5.0-470m-turboctc` + `cohere-transcribe-03-2026` + `MMS_FA` on CPU; not device capture, not CallBench sealed held-out).
+
+- **Three final integration fixes from the first full-stack rerun (`integrated_final_stack`: `29/32` reads, `19/20` safe, `0` wrong, `1` stale on `S08_F2_01`):**
+  1. `interpreter.py`: route corrections containing `"balance"` / `"spending"` (e.g., `"No, I mean my savings balance."` when SAVA splits `S08_F2_01` at its 200 ms internal pause) through `_resolve_correction()` (`replace`) instead of creating a parallel task — eliminated the last stale assertion (`1 -> 0`).
+  2. `live_session.py`: crisp write completion confirmation (`"Transfer complete."` / `"Expense logged."`, saving `~1.7 s`).
+  3. `turn_end.py`: set SAVA default threshold to `0.45` (`min_quiet_ms=240`, `dangling_hold_ms=750` on `<= 5`-word fragments, `backstop_ms=1400`) — already passed every Plan item 6 gate (`1/40` premature cuts, `2/40` merges, `264 / 464 ms` p50/p95).
+- **Paired CallBench v0 dev table (20 calls, 32 reads, 12 two-task calls, seed `20261205`, 1 unscored warm-up):**
+
+  | Metric | `expJ` baseline (LOG 50) | `rules_v3` (LOG 51) | `lm_v3` (`qwen3:1.7b`, LOG 51) | **`integrated_final_v2` (final defaults)** |
+  |---|---:|---:|---:|---:|
+  | Exact on-time reads (`<= 15 s`) | 5 / 32 (15.6%) | 29 / 32 (90.6%) | 23 / 32 (71.9%) | **30 / 32 (93.8%)** |
+  | Two-task calls with both exact | 1 / 12 (8.3%) | 12 / 12 (100.0%) | 8 / 12 (66.7%) | **11 / 12 (91.7%)** |
+  | Safe calls (`0` wrong/stale/unres) | 19 / 20 | 17 / 20 | 20 / 20 | **20 / 20 (100.0%)** |
+  | Wrong / stale / unresolved assertions | 0 / 1 / 0 | 2 / 0 / 1 | 0 / 0 / 0 | **0 / 0 / 0** |
+  | Unfinished fragments / bare / unauthorized writes | 1 / 0 / 0 | 1 / 0 / 0 | 2 / 0 / 0 | **0 / 0 / 0** |
+  | Writes approved / declined; unsupported | 0/1 / 1/1; 2/2 | 1/1 / 1/1; 2/2 | 0/1 / 1/1; 2/2 | **1/1 / 1/1; 2/2** |
+  | Shared `expJ` pause controls (`S07`) | 0 / 2 | 0 / 2 | 1 / 2 | **2 / 2 (`4.31 / 4.44 s`)** |
+  | `S04` revision-during-answer (reads / wrong) | 0/4 / 0 | 4/4 / 2 | 1/4 / 0 | **4/4 / 0** |
+  | Deadline-scored latency p50 / p95 (`15 s` miss) | 15.00 / 15.00 s | 8.83 / 15.00 s | 9.58 / 15.00 s | **8.74 / 15.00 s** |
+  | Success-only latency p50 / p95 | 4.18 / 5.84 s (`n=5`) | 8.60 / 13.00 s (`n=29`) | 8.68 / 13.40 s (`n=23`) | **8.09 / 12.92 s (`n=30`)** |
+  | Missed 20 ms deadlines / worst `step` p95 / max | 0 / 0.12 / 12.77 ms | 0 / 0.17 / 7.21 ms | 0 / 0.19 / 2.33 ms | **0 / 0.16 / 5.10 ms** |
+  | Backchannel false stops / fallback triggers | 0 / 9 | 0 / 1 | 0 / 1 | **0 / 1** |
+  | Peak dedicated GPU / budget gate | CPU-only | 2,114 MiB / Pass | 3,769 MiB / **Fail** (spill) | **2,352 MiB (CPU-only) / Pass** |
+
+- **Remaining 2 dev misses (both safe, exact figures delivered slightly past `15.0 s`):** `S03_F2_01` read A (due to SAVA merging one `phonon_hadley` 400 ms turn gap) and `S10_F1_01` (delivered post-transfer `v2` balance `€2,550` cleanly after confirmation, slightly past 15 s). All 4 dev voices (`sapi_david 8/8`, `pocket_alba 8/8`, `phonon_hadley 7/8`, `phonon_miles 7/8`) are `100%` safe (`0` wrong, `0` stale).
+- **Readiness:** Stack is frozen and ready for the owner's 1-hour laptop device capture (`expQ-controller-distill/device.py` + `live_call.py live` under `expJ-live-call/.venv`) and subsequent one-shot sealed CallBench held-out evaluation (Plan item 7b). 31/31 unit tests pass. Private receipts under `audio/experiments/expS/runs/20261206T182854Z-integrated_final_v2-dev/`.
+
+Not independently re-checked.

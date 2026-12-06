@@ -1058,8 +1058,8 @@ class LiveSession:
 
     def _format_write_done(self, result: dict) -> str:
         if result["op"] == "transfer":
-            return f"Transfer from {result['from_account']} to {result['to_account']} is complete."
-        return f"Logged your {result['category']} expense for {result['period']}."
+            return "Transfer complete."
+        return "Expense logged."
 
     def _format_result_speech(self, task: SessionTask, result: dict) -> str:
         if self.policy.repair_prefix and task.was_cut_mid_figure:

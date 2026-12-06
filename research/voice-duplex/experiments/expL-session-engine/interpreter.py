@@ -530,9 +530,9 @@ class RulesInterpreter:
         if has_write_cue or re.search(r"^(?:please )?(?:delete|remove|edit|pay)\b", norm):
             return self._write(norm, slots, money, ont)
 
-        # 8. Follow-up corrections
+        # 8. Follow-up corrections (even when echoing "balance"/"spending", e.g. "No, I mean my savings balance.")
         is_correction = bool(CORRECTION_RE.search(norm)) and bool(tasks)
-        if is_correction and not has_read_cue:
+        if is_correction and not BRANCH_RE.search(norm):
             return _resolve_correction(slots, tasks, norm, money, approval)
 
         # 9. Branch ("also check October for groceries" / "what about transport?")

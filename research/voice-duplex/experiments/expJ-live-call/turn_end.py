@@ -200,7 +200,7 @@ class SavaTurnEndDetector:
 def make_turn_end(spec: str = "sava"):
     """Return `(end_frames, turn_end_fn)` for the requested turn-end strategy."""
     if spec in ("sava", "sava-partial"):
-        return 70, SavaTurnEndDetector(threshold=0.55, min_quiet_ms=260, dangling_hold_ms=750, backstop_ms=1400)
+        return 70, SavaTurnEndDetector(threshold=0.45, min_quiet_ms=240, dangling_hold_ms=750, backstop_ms=1400)
     if spec in ("energy360", "360ms"):
         return 18, None
     if spec in ("energy700", "700ms"):
