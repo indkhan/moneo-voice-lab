@@ -66,7 +66,8 @@ def main() -> int:
     parser.add_argument("--asr", choices=("nemotron", "whisper"), default="nemotron")
     parser.add_argument("--controller", default="student")
     parser.add_argument("--phrasing", choices=("label-first", "context-first", "figure-first"), default="label-first")
-    parser.add_argument("--end-frames", type=int, default=18)
+    parser.add_argument("--turn-end", choices=("sava", "energy360", "energy700"), default="sava")
+    parser.add_argument("--end-frames", type=int, default=None)
     parser.add_argument("--split", choices=("dev", "sealed"), default="dev")
     parser.add_argument("--allow-sealed-one-shot", action="store_true")
     parser.add_argument("--seed", type=int, default=20261205)
@@ -84,6 +85,7 @@ def main() -> int:
         asr=args.asr,
         controller=args.controller,
         phrasing=args.phrasing,
+        turn_end=args.turn_end,
         end_frames=args.end_frames,
         arm_id=args.arm_id,
     )

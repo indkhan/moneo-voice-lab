@@ -158,6 +158,8 @@ def main():
                           help="echo-aware barge-in: student (default, LOG 47), none, head-r3, full-r3, head, released, head-int8, head-gpu, expP weights, or student:<expQ export>")
         mode.add_argument("--controller-threshold", type=float, default=0.5, help="P(STOP) that cuts a playing reply")
         mode.add_argument("--controller-threads", type=int, default=2, help="CPU threads for the controller (2 for student)")
+        mode.add_argument("--turn-end", choices=("sava", "energy360", "energy700"), default=None,
+                          help="turn-end detector (default: sava in session [Plan item 6], energy360 in legacy)")
         mode.add_argument("--no-gpu-budget", action="store_true", help="disable failing on GPU budget breach/spill")
     args = parser.parse_args()
     if args.mode == "devices":
@@ -176,11 +178,14 @@ def main():
         args.engine = "session" if args.mode == "live" else "legacy"
     if args.phrasing is None:
         args.phrasing = "label-first" if args.engine == "session" else "context-first"
+    if args.turn_end is None:
+        args.turn_end = "sava" if args.engine == "session" else "energy360"
     if args.mode == "replay" and args.engine == "session":
         parser.error("use session_replay.py (or expS-callbench) to replay the integrated session engine")
 
     call = None
     stream_recognize = None
+    turn_end_fn = None
     gpu_monitor = GpuBudgetMonitor(
         check_ollama=(args.engine == "session" and args.interpreter == "lm"),
         enforce=not args.no_gpu_budget,
@@ -207,6 +212,8 @@ def main():
             controller = OverlapController(args.controller, args.controller_threshold, args.controller_threads)
         if args.engine == "session":
             from session_call import SessionCall, make_interpreter, make_session
+            from turn_end import make_turn_end
+            end_frames, turn_end_fn = make_turn_end(args.turn_end)
             interp = make_interpreter(args.interpreter, args.lm_model)
             if hasattr(interp, "warm_up"):
                 interp.warm_up()
@@ -216,6 +223,7 @@ def main():
                 recognize, speak, args.threshold, phrasing=args.phrasing,
                 stream_recognize=stream_recognize, controller=controller,
                 interpreter=interp, session=session,
+                end_frames=end_frames, turn_end_fn=turn_end_fn,
             )
         else:
             call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize,
@@ -227,6 +235,7 @@ def main():
             "lm_model": args.lm_model if (args.engine == "session" and args.interpreter == "lm") else None,
             "asr": args.asr,
             "phrasing": args.phrasing,
+            "turn_end": args.turn_end,
             "controller": args.controller,
             "student_sha": student_sha[:12] if student_sha else None,
             "gpu_baseline": gpu_baseline,
@@ -266,6 +275,10 @@ def main():
             if call.controller is not None:
                 log({"event": "controller_stats", **call.controller.stats()})
                 call.controller.close()
+        if turn_end_fn is not None and hasattr(turn_end_fn, "close"):
+            if hasattr(turn_end_fn, "stats"):
+                log({"event": "turn_end_stats", **turn_end_fn.stats()})
+            turn_end_fn.close()
         if stream_recognize is not None:
             stream_recognize.close()
     return 0

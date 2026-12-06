@@ -970,3 +970,29 @@ Ran `IntegratedCallArm` (`expJ-live-call/callbench_adapter.py`, `run_callbench.p
 - **Decision (Plan item 4):** `qwen3:1.7b` + deterministic verifier held wrong/stale/unauthorized at `0/0/0` (`20/20` safe), proving the verifier works, but failed the proposer coverage bar (`35/46 = 76.1% < 90%`, `23/32` reads, `0/1` approved writes — failing e.g. `read_balance` on spending queries, self-correction in `S08_F1_01`, minor-unit/currency errors in `S10`), added `319/630 ms` p50/p95 latency, and breached the `+64 MiB` post-warmup WDDM shared-memory growth threshold on `S02_F2_01` (`+70.4 MiB`, Ollama VRAM `1,345.2 MiB`, `0.0 MiB` offloaded). Per Plan item 4's fallback rule, **`--interpreter rules` (CPU tagger + deterministic rules) is selected as the foreground interpreter**, leaving the single GPU slot free. 31/31 unit tests pass across `expL`, `expJ`, and `expS`. Private receipts under `audio/experiments/expS/runs/20261206T165550Z-integrated_rules_v3-dev/` and `20261206T170510Z-integrated_lm_v3-dev/`.
 
 Not independently re-checked.
+
+## 52. Turn-end selection (Plan item 6): CPU Inworld SAVA + live-partial dangling-word guard passes every gate (`1/40` premature cuts, `2/40` merges, `464 ms` p95) and is wired as live default (2026-12-06)
+
+Built and ran `expJ-live-call/turn_end_eval.py` on **80 real-audio timelines** (saved privately under `audio/experiments/expJ/turn-end-dev/`): **40 within-request pauses** (`20` unique real-human clips from `audio/exports/strong-model-dev.jsonl` split at `MMS_FA`-aligned mid-clause word boundaries + `20` CallBench dev turns across all 4 dev voices including `S07_F1_01` [600 ms] and `S07_F2_01` [850 ms], pauses spanning `400–950 ms`) and **40 real turn boundaries** (`20` unique `strong-model-dev.jsonl` clips + `20` CallBench dev turns followed by `400–1000 ms` inter-turn gaps). Every arm was replayed causally on 20 ms frames with live streaming Nemotron 3.5 0.6B Q8_0 (CPU, 4 threads) partials and local Inworld SAVA (`inworld/sava@1beae7c1`, 51 MB, CPU, 2 threads). **Evidence level: real human dev audio (`strong-model-dev.jsonl`) + synthetic dev audio timed software replay** (not device capture; sealed split untouched).
+
+- **Plan item 6 frozen gates:** `<= 2/40` premature cuts, `<= 2/40` merges, `p95` endpoint latency within `250 ms` of the faster fixed control (`360 ms` energy → ceiling `<= 610.0 ms`), within GPU budget with no shared-memory spill.
+
+  | Turn-end arm | Device / VRAM | Premature cuts (`<= 2/40`) | Merges (`<= 2/40`) | Latency p50 / p95 (`<= 610 ms`) | Gate |
+  |---|---|---:|---:|---:|---|
+  | `energy_360ms` (incumbent fast control) | CPU / 0 MiB | 40 / 40 | **0 / 40** | 360.0 / 360.0 ms | FAIL |
+  | `energy_700ms` (slow fixed control) | CPU / 0 MiB | 18 / 40 | 9 / 40 | 700.0 / 700.0 ms | FAIL |
+  | `sava_ref_0.90` (Inworld SAVA reference policy) | CPU / 0 MiB | **1 / 40** | 11 / 40 | 204.0 / 364.0 ms | FAIL |
+  | `sava_gated_0.55` (`quiet >= 260 ms`, `P(turn) >= 0.55`) | CPU / 0 MiB | 3 / 40 | **2 / 40** | 264.0 / 264.0 ms | FAIL |
+  | `sava_gated_0.65` (`quiet >= 260 ms`, `P(turn) >= 0.65`) | CPU / 0 MiB | **1 / 40** | 3 / 40 | 264.0 / 344.0 ms | FAIL |
+  | **`sava_partial_cpu_0.55`** (`P >= 0.55` + dangling-word guard `< 750 ms`, `1400 ms` backstop) | **CPU / 0 MiB** | **1 / 40** | **2 / 40** | **264.0 / 464.0 ms** | **PASS** |
+  | `qwen3_1.7b_logit_0.70` (Ollama `logprobs=True`, `num_predict=1`) | GPU / 1,261 MiB | 3 / 40 | 31 / 40 | 371.0 / 397.6 ms | FAIL |
+  | `sava_logit_gz_0.65` (SAVA + GPU logit gray-zone `0.25–0.65`) | GPU / 1,261 MiB | **2 / 40** | 3 / 40 | 264.0 / 363.6 ms | FAIL |
+
+- **Key mechanism findings:**
+  - **Why text-only `qwen3:1.7b` logit-read failed despite fast `60.0 / 77.6 ms` p50/p95 compute and passing GPU budget (`3,506 MiB` peak dedicated, `+6.0 MiB` post-warmup shared, `0 MiB` offloaded):** Nemotron 3.5 streams in `~1.12 s` encoder blocks, so at `320 ms` silence its live partial is still truncated by `0.5–0.8 s` (`"train ticket to Mun"`, `"groceries adde"`), causing `31/40` merges on complete turns.
+  - **Why `sava_partial_cpu_0.55` won on CPU alone:** SAVA reads prosody directly from 40 ms audio frames (`7.9 / 14.4 ms` p50/p95 CPU step, `0 MiB` GPU), beating 360 ms energy by `96 ms` at median (`264 ms`) and surviving `39/40` pauses; adding a zero-cost dangling-word guard (`< 750 ms` hold when Nemotron's live partial ends on a trailing preposition/pronoun/auxiliary) prevented the SAPI standalone-segment cut on `S07_F1_01` without hurting boundaries.
+- **Wired as live default (`turn_end.py`, `audio.py`, `call.py`, `callbench_adapter.py`, `live_call.py`, `run_callbench.py`):**
+  - `SavaTurnEndDetector` runs on its own non-blocking worker thread via the pluggable `turn_end_fn` hook; `--turn-end sava` is now the default for `live_call.py live` (`session` engine) and `IntegratedCallArm` (`--turn-end energy360|energy700` selectable). Legacy `Call` retains `END_FRAMES=18` unchanged.
+  - **Live CallBench `S07` smoke check (both dev pause controls):** `S07_F1_01` (600 ms pause) and `S07_F2_01` (850 ms pause) both succeeded (`2/2` vs `0/2` previously) with `0` missed 20 ms deadlines (`step_p95 = 0.15–0.16 ms`). 31/31 unit tests pass.
+
+Not independently re-checked.

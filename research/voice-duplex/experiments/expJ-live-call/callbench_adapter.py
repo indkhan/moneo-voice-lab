@@ -89,7 +89,8 @@ class IntegratedCallArm:
         phrasing: str = "label-first",
         allow_writes: bool = True,
         threshold: float = 0.009,
-        end_frames: int = END_FRAMES,
+        turn_end: str | None = "sava",
+        end_frames: int | None = None,
         turn_end_fn=None,
         synthesize=None,
         recognize=None,
@@ -104,8 +105,20 @@ class IntegratedCallArm:
         self.phrasing = phrasing
         self.allow_writes = allow_writes
         self.threshold = threshold
-        self.end_frames = end_frames
-        self.turn_end_fn = turn_end_fn
+        self.turn_end_spec = turn_end
+        self._owns_turn_end = False
+        if turn_end_fn is not None:
+            self.turn_end_fn = turn_end_fn
+            self.end_frames = end_frames if end_frames is not None else END_FRAMES
+        elif end_frames is not None and turn_end is None:
+            self.turn_end_fn = None
+            self.end_frames = end_frames
+        else:
+            from turn_end import make_turn_end
+            ef, te_fn = make_turn_end(turn_end or "sava")
+            self.end_frames = end_frames if end_frames is not None else ef
+            self.turn_end_fn = te_fn
+            self._owns_turn_end = te_fn is not None
         self.synthesize = synthesize or speak
         self.enforce_gpu_budget = enforce_gpu_budget
 
@@ -164,7 +177,8 @@ class IntegratedCallArm:
             "student_sha": self.student_sha[:12] if self.student_sha else None,
             "phrasing": phrasing,
             "tts": getattr(self.synthesize, "__name__", str(self.synthesize)),
-            "end_frames": end_frames,
+            "turn_end": self.turn_end_spec or ("custom" if self.turn_end_fn else f"energy_{self.end_frames * 20}ms"),
+            "end_frames": self.end_frames,
             "allow_writes": allow_writes,
         }
 
@@ -269,6 +283,8 @@ class IntegratedCallArm:
                 if self._owns_controller:
                     self._controller.close()
                     self._controller = None
+            if self.turn_end_fn is not None and hasattr(self.turn_end_fn, "stats"):
+                telemetry["turn_end_stats"] = self.turn_end_fn.stats()
             self._call = None
             self._session = None
         if self._gpu_monitor is not None:
@@ -284,6 +300,9 @@ class IntegratedCallArm:
         if self._owns_controller and self._controller is not None:
             self._controller.close()
             self._controller = None
+        if self._owns_turn_end and self.turn_end_fn is not None and hasattr(self.turn_end_fn, "close"):
+            self.turn_end_fn.close()
+            self.turn_end_fn = None
         if self._owns_stream_rec and self._stream_recognize is not None:
             self._stream_recognize.close()
             self._stream_recognize = None

@@ -120,6 +120,7 @@ class Call:
         self.stream_queue = None
         self.stream_job = None
         self.stream_sent = 0
+        self.live_partial = ""
         self.overlong = False
         self.streak = 0
         self.quiet = 0
@@ -162,7 +163,13 @@ class Call:
                     return
                 yield chunk
 
-        transcript, compute_ms = self.stream_recognize(queued_audio(), cancelled)
+        def on_partial(text):
+            self.live_partial = text
+
+        try:
+            transcript, compute_ms = self.stream_recognize(queued_audio(), cancelled, on_partial=on_partial)
+        except TypeError:
+            transcript, compute_ms = self.stream_recognize(queued_audio(), cancelled)
         return self.speak_reply(transcript, compute_ms, cancelled)
 
     def speak_reply(self, transcript, stt_ms, cancelled):
@@ -213,11 +220,15 @@ class Call:
 
         if self.utterance is not None:
             self.utterance.append(pcm)
-            ended = (
-                self.turn_end_fn(self.utterance, self.quiet, at)
-                if self.turn_end_fn is not None
-                else self.quiet >= self.end_frames
-            )
+            if self.turn_end_fn is not None and hasattr(self.turn_end_fn, "push"):
+                self.turn_end_fn.push(pcm)
+            if self.turn_end_fn is not None:
+                try:
+                    ended = bool(self.turn_end_fn(self.utterance, self.quiet, at, partial_text=self.live_partial))
+                except TypeError:
+                    ended = bool(self.turn_end_fn(self.utterance, self.quiet, at))
+            else:
+                ended = self.quiet >= self.end_frames
             if ended:
                 trim = max(0, self.quiet - RETAIN_QUIET_FRAMES)
                 stop = max(1, len(self.utterance) - trim)
@@ -271,6 +282,13 @@ class Call:
         self.turn += 1
         self.emit("speech_start", at, onset_at=self.onset)
         self.utterance = frames
+        self.live_partial = ""
+        if self.turn_end_fn is not None:
+            if hasattr(self.turn_end_fn, "reset_turn"):
+                self.turn_end_fn.reset_turn()
+            if hasattr(self.turn_end_fn, "push"):
+                for f in frames:
+                    self.turn_end_fn.push(f)
         self.pre_roll.clear()
         self.overlap_roll.clear()
         self.overlap_onset = None

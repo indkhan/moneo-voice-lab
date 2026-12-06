@@ -44,7 +44,7 @@ class NemotronRecognizer:
     def close(self):
         self.model.close()
 
-    def __call__(self, chunks, cancelled):
+    def __call__(self, chunks, cancelled, on_partial=None):
         start = perf_counter()
         compute = 0.0
         with self.model.session(n_threads=4) as session:
@@ -57,6 +57,8 @@ class NemotronRecognizer:
                 for pcm in chunks:
                     start = perf_counter()
                     stream.feed(np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768)
+                    if on_partial is not None:
+                        on_partial(stream.text().full.strip())
                     compute += perf_counter() - start
                 if cancelled.is_set():
                     return "", round(compute * 1_000, 1)
