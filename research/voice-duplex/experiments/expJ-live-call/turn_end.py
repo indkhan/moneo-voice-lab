@@ -49,7 +49,11 @@ def _ends_with_dangling_word(partial: str) -> bool:
     if not partial:
         return False
     words = re.findall(r"[a-z]+", partial.lower())
-    return bool(words) and words[-1] in HARD_INCOMPLETE_WORDS
+    # Because Nemotron streams in ~1.12 s chunks, a longer complete utterance's lagged partial
+    # can momentarily end on a preposition ("...groceries in" while "November" is still buffered).
+    # Restrict the lexical veto to short early fragments (<= 5 words) where a mid-clause pause
+    # can fool SAVA's prosody head without delaying longer complete requests past a 400 ms gap.
+    return bool(words) and len(words) <= 5 and words[-1] in HARD_INCOMPLETE_WORDS
 
 
 class SavaTurnEndDetector:

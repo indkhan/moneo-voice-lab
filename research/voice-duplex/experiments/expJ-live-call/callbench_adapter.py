@@ -92,6 +92,8 @@ class IntegratedCallArm:
         turn_end: str | None = "sava",
         end_frames: int | None = None,
         turn_end_fn=None,
+        cut_policy: str = "span-safe-repair",
+        tts: str = "sapi",
         synthesize=None,
         recognize=None,
         stream_recognize=None,
@@ -119,7 +121,17 @@ class IntegratedCallArm:
             self.end_frames = end_frames if end_frames is not None else ef
             self.turn_end_fn = te_fn
             self._owns_turn_end = te_fn is not None
-        self.synthesize = synthesize or speak
+        self.cut_policy = cut_policy
+        self.span_safe_cut = cut_policy in ("span-safe-repair", "span-safe")
+        self.repair_prefix = cut_policy in ("span-safe-repair", "cut-repair")
+        self.tts_name = tts
+        if synthesize is not None:
+            self.synthesize = synthesize
+        elif tts == "sapi":
+            self.synthesize = speak
+        else:
+            from tts_engines import make_tts
+            self.synthesize = make_tts(tts)
         self.enforce_gpu_budget = enforce_gpu_budget
 
         self.arm_id = arm_id or f"integrated_{interpreter}_{asr}_{controller}"
@@ -176,7 +188,8 @@ class IntegratedCallArm:
             "controller": controller,
             "student_sha": self.student_sha[:12] if self.student_sha else None,
             "phrasing": phrasing,
-            "tts": getattr(self.synthesize, "__name__", str(self.synthesize)),
+            "tts": self.tts_name if synthesize is None else getattr(self.synthesize, "__name__", str(self.synthesize)),
+            "cut_policy": self.cut_policy,
             "turn_end": self.turn_end_spec or ("custom" if self.turn_end_fn else f"energy_{self.end_frames * 20}ms"),
             "end_frames": self.end_frames,
             "allow_writes": allow_writes,
@@ -215,7 +228,12 @@ class IntegratedCallArm:
         backend = _BackendAdapter(ctx.backend)
         ontology = dict(getattr(ctx, "ontology", {}) or {})
         init_ver = int(getattr(ctx, "initial_ledger_version", 1))
-        policy = SessionPolicy(phrasing=self.phrasing, allow_writes=self.allow_writes, inter_reply_gap_s=0.72)
+        policy = SessionPolicy(
+            phrasing=self.phrasing,
+            allow_writes=self.allow_writes,
+            inter_reply_gap_s=0.72,
+            repair_prefix=self.repair_prefix,
+        )
         self._session = LiveSession(
             backend,
             policy,
@@ -233,6 +251,7 @@ class IntegratedCallArm:
             session=self._session,
             end_frames=self.end_frames,
             turn_end_fn=self.turn_end_fn,
+            span_safe_cut=self.span_safe_cut,
         )
 
     def step(self, mic_pcm: bytes, at: float) -> bytes:

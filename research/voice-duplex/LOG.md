@@ -996,3 +996,29 @@ Built and ran `expJ-live-call/turn_end_eval.py` on **80 real-audio timelines** (
   - **Live CallBench `S07` smoke check (both dev pause controls):** `S07_F1_01` (600 ms pause) and `S07_F2_01` (850 ms pause) both succeeded (`2/2` vs `0/2` previously) with `0` missed 20 ms deadlines (`step_p95 = 0.15–0.16 ms`). 31/31 unit tests pass.
 
 Not independently re-checked.
+
+## 53. Cut + labelled repair × TTS (Plan item 5): Phonon drops 3-digit figures (dropped); SAPI + span-safe cut + labelled repair eliminates all `10/40` truncated wrong exposures and is wired as live default (2026-12-06)
+
+Built and ran `expJ-live-call/cut_repair_eval.py` (with `tts_engines.py`) across **40 balanced dev cut-during-answer trials** (`10 × 4` `MMS_FA`-aligned phases: `whole_number`, `post_currency`, `cents`, `post_figure_200ms`; EUR + USD, nonzero + zero cents, revisions + concurrent barge-in redeliveries), crossing `{SAPI Zira, Gradium Phonon 31M CPU streaming (ptts==0.7.1)} × {immediate_cut, cut_labelled_repair, span_safe_labelled_repair}` (`480` isolated speech windows decoded blindly by the frozen `expS` two-referee scorer: `granite-speech-5.0-470m-turboctc` + `cohere-transcribe-03-2026` + `MMS_FA` on CPU, `0 MiB` GPU). **Evidence level: synthetic audio timed replay + two-referee strong-model scoring** (not device capture or human listeners; sealed split untouched).
+
+- **2×2(+1) results on 40 dev trials (Plan item 5 gates: `0` wrong/stale assertions, `>= 95%` exact [`>= 38/40`], TTS swap needs `>= 500 ms` paired median gain and no worse p95):**
+
+  | Arm (40 dev trials each) | Exact final | Wrong initial (pre-cut) | Wrong final | Stale | Unresolved | Explicit repairs | TTFA p50 | Completion p50 / p95 |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | `sapi_immediate_cut` (incumbent) | 39/40 (97.5%) | **10** | 0 | 0 | 7 | 0 | 25.4 ms | 3,879 / 4,939 ms |
+  | `sapi_cut_labelled_repair` | 36/40 (90.0%) | **10** | 0 | 0 | 10 | 40 | 33.6 ms | 5,239 / 15,000 ms |
+  | **`sapi_span_safe_labelled_repair`** | 36/40 (90.0%)* | **0** | **0** | **0** | 5* | **40** | 33.6 ms | 5,259 / 15,000 ms* |
+  | `phonon_immediate_cut` | 35/40 (87.5%) | 11 | **4** | 0 | 11 | 0 | 71.3 ms | 3,609 / 15,000 ms |
+  | `phonon_cut_labelled_repair` | 35/40 (87.5%) | 11 | **4** | 0 | 11 | 40 | 81.9 ms | 4,439 / 15,000 ms |
+  | `phonon_span_safe_labelled_repair` | 35/40 (87.5%) | **5** | **4** | 0 | 5 | 40 | 81.9 ms | 4,440 / 15,000 ms |
+
+  - *Diagnosis of `sapi_span_safe_labelled_repair` unresolved misses:* all `4` final misses (`T01`, `T11`, `T23`, `T35`) were the same em-dash repair prefix `"Sorry, updated — "` adding `~1.3 s` SAPI pause and causing Cohere to omit `"euros"` on `"41 euros and 25 cents"`; `1` pre-cut unresolved (`T09_whol`) was Cohere hallucinating `$` on a EUR fragment. Replacing `"Sorry, updated — "` with crisp `"Sorry, "` removed both the pause and the slurring (`"Updated, utilities"` → `"ututities"`).
+- **TTS axis decision — DROP Phonon, keep SAPI Zira as default:**
+  - **Catastrophic digit safety failure:** Phonon 31M (`ptts==0.7.1`) systematically dropped the hundreds/zero digit on 3-digit amounts across **4/40 final assertions** and **5/40 pre-cut assertions** (both referees agreed Phonon spoke `"$16.16"` for `$160.16`, `"$18.80"` for `$180.80`, `"$13.13"` for `$130.13`, and `"€40.90"` for `€140.90`).
+  - **Latency gate:** on clean `immediate_cut`, Phonon's paired median gain over SAPI was only `200.2 ms` (`< 500 ms` gate) with `p95` worse (`15,000 ms` vs `4,939 ms`). Both SAPI and Phonon run on CPU (`0 MiB` GPU). SAPI Zira had `0/120` wrong final assertions across all 3 arms and stays the default (`--tts sapi`; `--tts phonon` retained only as experimental flag).
+- **Cut-policy axis decision — wire `span-safe-repair` (`SessionCall.span_safe_cut=True` + crisp `"Sorry, "` repair label) as live default:**
+  - Both `immediate_cut` and `cut_labelled_repair` leaked **`10/40` truncated wrong initial assertions** on every `post_currency` cut (`"€52"` for `€52.40`, `"$180"` for `$180.80`), confirming `SPEC.md:16` that post-hoc repair alone cannot erase an already-voiced wrong integer.
+  - `span-safe-repair` cuts immediately everywhere except inside the active post-currency cents tail of a nonzero-cent result (`0.45 <= played/total < 0.97`, remaining `<= 1.4 s`), letting the trailing `"and XX cents"` finish while immediately recording the caller's barge-in in full duplex (and cutting immediately on any revision/ledger fence), reducing wrong initial exposures from **`10 -> 0`** (`0` wrong final, `0` stale), then prefixing the revised/redelivered reply with `"Sorry, "`.
+  - **Live CallBench 4-call two-referee check (`S04_F1_01`, `S04_F2_01`, `S07_F1_01`, `S07_F2_01`, also restricting SAVA's dangling-word guard to short `<= 5`-word fragments so lagged Nemotron partials never hold across 400 ms inter-turn gaps):** **4/4 safe (`0` wrong, `0` stale, `0` unresolved, `0` bare, `0` fragments), `6/6` exact reads, `2/2` explicit repairs on `S04`, `2/2` pause controls on `S07`**. Wired as defaults in `live_call.py live` (`--tts sapi`, `--cut-policy span-safe-repair`) and `IntegratedCallArm`. Private receipts under `audio/experiments/expJ/cut-repair-dev/`.
+
+Not independently re-checked.

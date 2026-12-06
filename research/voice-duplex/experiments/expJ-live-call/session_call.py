@@ -84,6 +84,7 @@ class SessionCall(Call):
         session: LiveSession | None = None,
         end_frames: int = END_FRAMES,
         turn_end_fn=None,
+        span_safe_cut: bool = True,
     ):
         super().__init__(
             recognize,
@@ -96,6 +97,8 @@ class SessionCall(Call):
             turn_end_fn=turn_end_fn,
             cancel_pending=False,
         )
+        self.span_safe_cut = bool(span_safe_cut)
+        self._deferred_cut: dict | None = None
         self.interpreter = interpreter or RulesInterpreter()
         self.session = session or make_session(phrasing=phrasing, emit=self._session_event)
         if session is not None and session._emit_event is None:
@@ -126,11 +129,39 @@ class SessionCall(Call):
         return Transcript(transcript, stt_ms)
 
     def cut(self, at: float, **fields):
-        """No-cancel barge-in: stop playback only. Pending recognitions and tasks continue."""
+        """No-cancel barge-in: stop playback only. Pending recognitions and tasks continue.
+
+        Under `span_safe_cut=True` (Plan item 5), if a barge-in lands inside the post-currency
+        cents tail of a nonzero-cent result (`0.45 <= played/total < 0.97`, remaining <= 1.4 s),
+        let only the trailing cents words finish while immediately starting full-duplex caller
+        recording — preventing truncated wrong integers like "52 euros" for 52.40.
+        """
         played = self.offset
         total = len(self.playback)
-        self.emit("barge_in", at, played_ms=played // len(SILENCE) * FRAME_MS, **fields)
         plan = self.speaking
+        if (
+            self.span_safe_cut
+            and plan is not None
+            and plan.kind == "result"
+            and total > 0
+        ):
+            cents = int(plan.meta.get("amount_cents") or 0)
+            frac = played / total
+            rem_ms = (total - played) / len(SILENCE) * FRAME_MS
+            if (cents % 100) != 0 and 0.45 <= frac < FIGURE_HEARD_FRACTION and rem_ms <= 1400.0:
+                self._deferred_cut = {"at": at, "fields": dict(fields), "speech_id": plan.speech_id}
+                self.emit(
+                    "span_safe_defer", at,
+                    speech_id=plan.speech_id, task_id=plan.task_id,
+                    played_ms=played // len(SILENCE) * FRAME_MS,
+                    remaining_ms=round(rem_ms, 1),
+                    **fields,
+                )
+                self.session.on_barge_in(at)
+                return
+
+        self._deferred_cut = None
+        self.emit("barge_in", at, played_ms=played // len(SILENCE) * FRAME_MS, **fields)
         self.playback = b""
         self.offset = 0
         self.playing_since = None
@@ -246,6 +277,7 @@ class SessionCall(Call):
         # Fence while playing: a reply whose task was revised or whose ledger moved stops at once.
         if self.speaking is not None and self.playback and not self.session.is_speech_valid(self.speaking):
             plan = self.speaking
+            self._deferred_cut = None
             self.emit("fenced_cut", at, speech_id=plan.speech_id, task_id=plan.task_id, revision=plan.revision)
             self.emit(
                 "speech_cut", at,
@@ -286,12 +318,19 @@ class SessionCall(Call):
             self.offset += len(frame)
             if self.offset == len(self.playback):
                 plan = self.speaking
+                deferred = self._deferred_cut
+                self._deferred_cut = None
                 self.playback, self.offset, self.playing_since, self.speaking = b"", 0, None, None
                 if self.controller is not None:
                     self.streak = 0
                     self.overlap_onset = None
                 if plan is not None:
                     self.session.on_speech_complete(plan, at)
+                    if deferred is not None and deferred.get("speech_id") == plan.speech_id:
+                        self.emit("barge_in", at, deferred_span_safe=True, **deferred.get("fields", {}))
+                        task = self.session.tasks.get(plan.task_id or "")
+                        if task is not None:
+                            task.was_cut_mid_figure = True
                 self.emit("output_end", at, speech_id=plan.speech_id if plan else None)
             frame = frame.ljust(len(SILENCE), b"\0")
             if self.controller is not None:

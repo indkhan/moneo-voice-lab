@@ -67,6 +67,8 @@ def main() -> int:
     parser.add_argument("--controller", default="student")
     parser.add_argument("--phrasing", choices=("label-first", "context-first", "figure-first"), default="label-first")
     parser.add_argument("--turn-end", choices=("sava", "energy360", "energy700"), default="sava")
+    parser.add_argument("--cut-policy", choices=("span-safe-repair", "cut-repair", "immediate"), default="span-safe-repair")
+    parser.add_argument("--tts", choices=("sapi", "phonon"), default="sapi")
     parser.add_argument("--end-frames", type=int, default=None)
     parser.add_argument("--split", choices=("dev", "sealed"), default="dev")
     parser.add_argument("--allow-sealed-one-shot", action="store_true")
@@ -86,6 +88,8 @@ def main() -> int:
         controller=args.controller,
         phrasing=args.phrasing,
         turn_end=args.turn_end,
+        cut_policy=args.cut_policy,
+        tts=args.tts,
         end_frames=args.end_frames,
         arm_id=args.arm_id,
     )

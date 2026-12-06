@@ -160,6 +160,10 @@ def main():
         mode.add_argument("--controller-threads", type=int, default=2, help="CPU threads for the controller (2 for student)")
         mode.add_argument("--turn-end", choices=("sava", "energy360", "energy700"), default=None,
                           help="turn-end detector (default: sava in session [Plan item 6], energy360 in legacy)")
+        mode.add_argument("--cut-policy", choices=("span-safe-repair", "cut-repair", "immediate"), default="span-safe-repair",
+                          help="session barge-in cut policy (default: span-safe-repair [Plan item 5])")
+        mode.add_argument("--tts", choices=("sapi", "phonon"), default="sapi",
+                          help="local TTS voice (default: sapi [Plan item 5; Phonon failed digit safety])")
         mode.add_argument("--no-gpu-budget", action="store_true", help="disable failing on GPU budget breach/spill")
     args = parser.parse_args()
     if args.mode == "devices":
@@ -213,17 +217,24 @@ def main():
         if args.engine == "session":
             from session_call import SessionCall, make_interpreter, make_session
             from turn_end import make_turn_end
+            from tts_engines import make_tts
             end_frames, turn_end_fn = make_turn_end(args.turn_end)
+            tts_fn = speak if args.tts == "sapi" else make_tts(args.tts)
             interp = make_interpreter(args.interpreter, args.lm_model)
             if hasattr(interp, "warm_up"):
                 interp.warm_up()
                 gpu_monitor.mark_warmed()
+            span_safe = args.cut_policy == "span-safe-repair"
+            repair_pfx = args.cut_policy in ("span-safe-repair", "cut-repair")
             session = make_session(phrasing=args.phrasing, allow_writes=not args.read_only)
+            from dataclasses import replace as dc_replace
+            session.policy = dc_replace(session.policy, repair_prefix=repair_pfx)
             call = SessionCall(
-                recognize, speak, args.threshold, phrasing=args.phrasing,
+                recognize, tts_fn, args.threshold, phrasing=args.phrasing,
                 stream_recognize=stream_recognize, controller=controller,
                 interpreter=interp, session=session,
                 end_frames=end_frames, turn_end_fn=turn_end_fn,
+                span_safe_cut=span_safe,
             )
         else:
             call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize,
@@ -234,7 +245,9 @@ def main():
             "interpreter": args.interpreter if args.engine == "session" else None,
             "lm_model": args.lm_model if (args.engine == "session" and args.interpreter == "lm") else None,
             "asr": args.asr,
+            "tts": args.tts,
             "phrasing": args.phrasing,
+            "cut_policy": args.cut_policy if args.engine == "session" else "immediate",
             "turn_end": args.turn_end,
             "controller": args.controller,
             "student_sha": student_sha[:12] if student_sha else None,

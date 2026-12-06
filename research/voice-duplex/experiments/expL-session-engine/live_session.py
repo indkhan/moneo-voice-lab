@@ -42,6 +42,7 @@ class SessionPolicy:
     ack: str = "none"                  # "none", "brief", "each"
     allow_writes: bool = True          # approval-gated sandbox writes; False = read-only refusal
     phrasing: str = "label-first"      # "label-first", "context-first", "figure-first"
+    repair_prefix: bool = True         # prefix redelivered/revised answers after a mid-figure cut
     include_details: bool = False      # append individual transaction amounts
     revise_in_place: bool = True
     gap_s: float = 0.0
@@ -67,6 +68,7 @@ class SessionTask:
     late: dict = field(default_factory=dict)
     delivered_rev: int = 0
     heard_any: bool = False
+    was_cut_mid_figure: bool = False
     parent: str | None = None
     owner_turn: int = 0
 
@@ -959,6 +961,7 @@ class LiveSession:
             task = self.tasks[plan.task_id]
             task.delivered_rev = plan.revision
             task.heard_any = True
+            task.was_cut_mid_figure = False
             if self.focus == task.id:
                 self.focus = None
             self._log(
@@ -976,6 +979,7 @@ class LiveSession:
             task.delivered_rev = plan.revision
             task.heard_any = True
             return
+        task.was_cut_mid_figure = True
         if reason == "fence":
             self.quiet_until = max(self.quiet_until, at + 0.30)
             return
@@ -1058,7 +1062,12 @@ class LiveSession:
         return f"Logged your {result['category']} expense for {result['period']}."
 
     def _format_result_speech(self, task: SessionTask, result: dict) -> str:
-        prefix = "Update: " if task.heard_any else ""
+        if self.policy.repair_prefix and task.was_cut_mid_figure:
+            prefix = "Sorry, "
+        elif task.heard_any:
+            prefix = "Sorry, "
+        else:
+            prefix = ""
         money = format_money(result["cents"], result.get("currency", "EUR"))
         phrasing = self.policy.phrasing
         if result["op"] == "sum_spending":
