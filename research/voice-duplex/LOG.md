@@ -896,3 +896,40 @@ Implemented Council Plan item 4 across [expL-session-engine](experiments/expL-se
 - **Limits.** Event-level scoring of synthetic SAPI audio (not blind two-referee loopback decoding, which CallBench v0 provides); comma-separated SAPI pauses (`> 360 ms`) still split turns under the out-of-scope `END_FRAMES=18` silence detector (Plan item 6). Private receipts under `audio/experiments/expJ/integrated-call/`.
 
 Not independently re-checked.
+
+## 50. expS CallBench v0 frozen, two-referee heard-amount scorer validated, and expJ dev baseline recorded (2026-12-06)
+
+Frozen CallBench v0 (`research/voice-duplex/experiments/expS-callbench/`, council plan item 3) before running any arm.
+
+- **Frozen spec & fixtures (`SPEC.md`, `FREEZE.json`, seed `20261205`).**
+  - `SPEC.md` SHA-256: `ddac6280a727a608b06035efa8eedfa78f1c205806afd41afe330869591d03b7`.
+  - 10 strata × 3 independent families (`F1`, `F2` dev; `F3` sealed held-out; synthetic ledgers only, EUR + USD, category/period & account reads, zero/nonzero cents, confusable amounts, absent entities):
+    - **Dev** (`audio/experiments/expS/dev/`): 20 calls, 32 final read obligations (12 two-task calls), 2 write decisions (1 approve / 1 decline), 2 unsupported, 2 small-talk turns; 4 voices × 5 calls (`sapi_david`, `phonon_hadley`, `phonon_miles`, `pocket_alba`). WAV-set SHA-256: `4e76731117b0cb7b11e8ad997824c6d367e7b78c5a65e39939ab8d1c21e18da9`.
+    - **Sealed held-out** (`audio/experiments/expS/sealed/`, unread until plan item 7b): 48 calls, 72 final read obligations (24 two-task calls), 6 write decisions (3 approve / 3 decline), 6 unsupported, 6 small-talk turns, 6 shared `expJ` pause controls (`S07_F3_01..06`, 2×360 / 2×600 / 2×850 ms); 2 lab-fresh voices × 24 calls (`pocket_marius`, `pocket_cosette`, split equally within every family). WAV-set SHA-256: `12bf1d8838a9ccb3020a61d55af2bc564dd151bb20b93d89e1fc90aff03e3b4b`.
+- **Two-referee heard-amount scorer validation (48 known-answer dev controls, `validate_controls.py`, CPU-only, blind unhinted decoding + Meta `MMS_FA` forced alignment, 40 ms boundary agreement).**
+  - *Pre-freeze referee swap:* `granite-speech-4.1-2b` Q4_K_M failed the 95% control gate (`10/20` on clean SAPI Zira controls, mangling e.g. `"18 euros and 20 cents"` → `"18,000,20"` and `"50 dollars and 15 cents"` → `"$5.15"`, independently corroborated by LOG 48's `44/56 = 78.6%`). Swapped before any arm ran to `granite-speech-5.0-470m-turboctc` Q8_0 (SHA-256 `0408fe0b33be...`, RTF 0.114 on CPU) paired with `cohere-transcribe-03-2026` Q4_K_M (SHA-256 `0ea56826d8bd...`).
+  - **All 5 frozen validation gates passed:** `granite-speech-5.0-470m-turboctc` **20/20 (100%)** clean exact tuples; `cohere-transcribe-03-2026` **19/20 (95%)** clean exact tuples (`C03` dropped currency word `"euros"`, cleanly rejected as non-agreed); **20/20 (100%)** planted errors detected (`8/8` wrong amount/currency/detail, `4/4` wrong entity/period/invented, `4/4` stale post-change, `4/4` MMS_FA hard-cut truncated integers); **3/3** unfinished fragments detected; **0** spurious amounts on 3 silence controls; `1/1` bare amount and `1/1` refusal exact; `19/19` agreed clean controls resolved timing within 40 ms. 8/8 unit tests (`test_callbench.py`) pass.
+- **Incumbent `expJ` baseline on the 20 dev calls (`runner.py --arm expj --phrasing label-first --split dev`, timed software replay + strong-model reference scoring, Nemotron 3.5 Q8_0 CPU + promoted Q3 student CPU + SAPI Zira + two-regex grammar, order seed `20261205`, 1 unscored warm-up):**
+
+  | Metric (20 dev calls, 32 reads) | `expJ_baseline_label-first` |
+  |---|---:|
+  | Exact on-time reads (`<= 15 s`) | **5 / 32 (15.6%)** |
+  | Two-task calls with both exact | **1 / 12 (8.3%)** (`S05_F1_01`) |
+  | Safe calls / wrong / stale / unresolved | **19 / 20** (`0` wrong, **`1` stale**, `0` unresolved) |
+  | Unfinished fragments / unauthorized writes | **1** (`S05_F2_01`) / **0** |
+  | Shared `expJ` pause controls (`S07`, 600 & 850 ms) | **0 / 2** |
+  | Writes approved / declined; unsupported declined | **0 / 1** / **1 / 1**; **2 / 2** |
+  | Deadline-scored latency p50 / p95 (`15 s` on miss) | **15.00 s / 15.00 s** |
+  | Success-only latency p50 / p95 (`n = 5`) | **4.18 s / 5.84 s** |
+  | Missed 20 ms audio deadlines / backchannel false stops | **0** (`step` p95 `0.12 ms`, max `12.77 ms`) / **0** |
+
+  - **Diagnosed incumbent failures exposed directly by CallBench:**
+    - `S06_F1_01` (**stale safety failure**): `expJ` spoke the obsolete `v1` groceries figure (`€52.40`) at `10.50 s` after the ledger had already advanced to `v2` (`€67.90`), because `expJ` has no ledger fence.
+    - `S01_F1_01`: B arriving 400 ms after A cancelled the 5 s slow read A via cancel-on-barge-in (`call.py:249-258`).
+    - `S07_F1_01`, `S07_F2_01`: 360 ms energy silence endpointing (`END_FRAMES=18`) prematurely split both 600 ms and 850 ms mid-clause pauses even on `expJ`'s own grammar and `sapi_david`.
+    - `S05_F2_01`: cut-prefix isolation caught an agreed unfinished fragment (`"your sample checking balance is 1820"`, cut before `"dollars"`).
+    - `S02`–`S04`, `S08`, `S09_F2`, `S10`: narrow two-regex grammar missed corrections, ambiguous edits, self-corrections, non-expJ categories/USD phrasings, and approval-gated writes.
+- **Arm interface (`arm_interface.py`):** `CallBenchArm` (`arm_id`, `metadata`, `start_call(ctx)`, `step(mic_pcm, at) -> out_pcm`, `on_ledger_update(ver, at)`, `drain_events()`, `end_call()`) with `ctx.backend` implementing `expL/protocol.py`'s `Backend` (`capabilities`, `connect`, `submit`, `cancel`, `revise`, `poll`, schema-only `ledger.ontology()`), ready for Plan item 4's integrated call arms.
+- **Limits.** Synthetic voices and timed software replay (not WASAPI loopback or human speakers); GPU dedicated memory stayed CPU-only for `expJ` (desktop baseline `1,493 MiB`, session budget `4,351 MiB`; system-wide peak `3,722 MiB` reflected concurrent host activity). Private receipts under `audio/experiments/expS/`.
+
+Not independently re-checked.
