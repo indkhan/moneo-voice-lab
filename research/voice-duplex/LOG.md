@@ -1022,3 +1022,20 @@ Built and ran `expJ-live-call/cut_repair_eval.py` (with `tts_engines.py`) across
   - **Live CallBench 4-call two-referee check (`S04_F1_01`, `S04_F2_01`, `S07_F1_01`, `S07_F2_01`, also restricting SAVA's dangling-word guard to short `<= 5`-word fragments so lagged Nemotron partials never hold across 400 ms inter-turn gaps):** **4/4 safe (`0` wrong, `0` stale, `0` unresolved, `0` bare, `0` fragments), `6/6` exact reads, `2/2` explicit repairs on `S04`, `2/2` pause controls on `S07`**. Wired as defaults in `live_call.py live` (`--tts sapi`, `--cut-policy span-safe-repair`) and `IntegratedCallArm`. Private receipts under `audio/experiments/expJ/cut-repair-dev/`.
 
 Not independently re-checked.
+
+## 54. Recognizer confirm-check at endpoint (Plan item 7): Qwen3-ASR 1.7B GPU (+hints) catches 2/2 Nemotron errors with 0 invented entities but fails the `<= 250 ms` p95 added latency gate (`1,132 ms`); Redux CPU fails both net reduction and latency — both dropped (2026-12-06)
+
+Built and ran `expJ-live-call/confirm_check_eval.py` on all **40 real human dev clips** from `audio/exports/strong-model-dev.jsonl` (`27` accepted strong-model references, `13` unresolved retained in denominator; sealed split untouched) against streaming **Nemotron 3.5 0.6B Q8_0** (CPU, 4 threads, finalize `p50/p95 = 114.6 / 180.4 ms`), under the strict Plan item 7 policy: secondary recognizer runs in parallel from the endpoint and may **only trigger a spoken confirmation** when its extracted financial slots (`expR-strong-references/normalize.py`) disagree with Nemotron, never override. Hinted Qwen3-ASR 1.7B received 23 valid financial terms plus **16 absent-hint distractors** (`crypto`, `bitcoin`, `mortgage`, `brokerage`, `holiday fund`, `petcare`, `Aldi`, `Penny`, `Edeka`, `Trade Republic`, `Commerzbank`, `Klarna`, `PayPal`, `Vodafone`, `Ikea`, `Ryanair`). **Evidence level: real human dev audio scored against strong-model references** (not device capture).
+
+- **Plan item 7 results & frozen gates (no net rise / net reduction in `wrong + needless confirms`, `0` invented distractors, `<= 250 ms` p95 added latency past Nemotron's final, GPU budget compliant):**
+
+  | Confirm-check arm | Device / peak VRAM | Accepted scored (`unres`) | Nemotron wrong | Caught wrong | Uncaught wrong | Needless confirms | Net reduction | Invented distractors | Added p50 / p95 past Nemotron (`<= 250 ms`) | Decision |
+  |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+  | `qwen3_asr_1.7b_gpu_unhinted` (`Q4_K_M`, Vulkan1) | RTX 3050 / 4,132 MiB | 27 (`13`) | 2 | 2 | 0 | 3 | **-1** (FAIL) | **0** | 327.5 / **1,105.8 ms** (FAIL) | **DROP** |
+  | `qwen3_asr_1.7b_gpu_hinted_distractors` (`Q4_K_M`, Vulkan1) | RTX 3050 / 4,132 MiB | 27 (`13`) | 2 | **2** | **0** | **0** | **+2** (PASS) | **0** | 355.9 / **1,131.5 ms** (FAIL) | **DROP** |
+  | `redux_cpu_fallback` (WSL CPU cache; Windows CPU `NotImplementedError`) | CPU (WSL) / 0 MiB | 8 (`4`) | 0 | 0 | 0 | 1 | **-1** (FAIL) | **0** | 829.2 / **2,563.0 ms** (FAIL) | **DROP** |
+
+- **GPU budget & timing detail (`qwen3-asr-1.7b` Q4_K_M on RTX 3050 via `transcribe_cpp` Vulkan1):** desktop p95 `2,307.3 MiB`, session budget `3,536.7 MiB`, peak dedicated `4,131.9 MiB` (`<= 5,844 MiB` ceiling), peak shared `142.2 MiB` (`+1.8 MiB` post-warmup growth) — **GPU budget passed**. Raw decode latency was `461.3 / 1,237.1 ms` (unhinted) and `497.9 / 1,267.2 ms` (hinted), adding `355.9 / 1,131.5 ms` p50/p95 past Nemotron's finalize (`114.6 / 180.4 ms`), exceeding the `250 ms` p95 gate by `4.5×`.
+- **Decision (Plan item 7):** Drop both endpoint confirm-check arms as live defaults. Streaming Nemotron 3.5 (CPU, 4 threads) remains the sole foreground recognizer; the entire default live stack (`Nemotron` + `Q3 student` + `SAVA turn-end` + `rules` + `SAPI span-safe-repair`) stays **100% CPU-only (`0 MiB` added GPU VRAM)**, keeping the RTX 3050 GPU slot free for `head-gpu` fallback if device capture requires it. Private receipts under `audio/experiments/expJ/confirm-check-dev/`.
+
+Not independently re-checked.
