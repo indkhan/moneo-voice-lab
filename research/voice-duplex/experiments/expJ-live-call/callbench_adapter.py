@@ -128,21 +128,26 @@ class IntegratedCallArm:
         else:
             raise ValueError(f"Unsupported ASR: {asr}")
 
-        # Barge-in controller (shared across calls; state reset at start_call)
+        # Barge-in controller config (instantiated fresh per call in start_call for zero cross-call bleed)
         self._controller = None
+        self._controller_spec: str | None = None
+        self._controller_threshold = controller_threshold
+        self._controller_threads = controller_threads
         if controller and controller != "none":
             spec = controller
             if spec == "student":
                 spec, self.student_sha = resolve_locked_student()
-            if spec in ("head-int8", "head-gpu") or spec.startswith("student:"):
-                sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expQ-controller-distill"))
-                from q_adapter import ExperimentController as CtlCls
-            else:
-                from overlap import OverlapController as CtlCls
-            self._controller = CtlCls(spec, controller_threshold, controller_threads)
-            self._owns_controller = True
+            self._controller_spec = spec
 
         self._interpreter = make_interpreter(interpreter, lm_model)
+        # Measure desktop GPU baseline ONCE before any model warm-up so multi-call suites
+        # compare every call against the true idle desktop baseline.
+        self._check_ollama = interpreter in ("lm", "qwen-1.7b")
+        _init_mon = GpuBudgetMonitor(check_ollama=self._check_ollama, enforce=enforce_gpu_budget)
+        self._gpu_baseline = _init_mon.measure_baseline()
+        _init_mon.close()
+        self._warmed_shared_mib: float | None = None
+        self._warmed_up = False
         self._gpu_monitor: GpuBudgetMonitor | None = None
         self._call: SessionCall | None = None
         self._session: LiveSession | None = None
@@ -170,22 +175,33 @@ class IntegratedCallArm:
         self._call_id = getattr(ctx, "call_id", "call")
         self._pending_events = []
 
-        if self._controller is not None:
-            self._controller.reset()
+        if self._controller_spec is not None:
+            if self._controller_spec in ("head-int8", "head-gpu") or self._controller_spec.startswith("student:"):
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expQ-controller-distill"))
+                from q_adapter import ExperimentController as CtlCls
+            else:
+                from overlap import OverlapController as CtlCls
+            self._controller = CtlCls(self._controller_spec, self._controller_threshold, self._controller_threads)
+            self._owns_controller = True
 
         self._gpu_monitor = GpuBudgetMonitor(
-            check_ollama=(self.interpreter_name in ("lm", "qwen-1.7b")),
+            check_ollama=self._check_ollama,
             enforce=self.enforce_gpu_budget,
         )
+        self._gpu_monitor.baseline = dict(self._gpu_baseline)
         self._gpu_monitor.start()
-        if hasattr(self._interpreter, "warm_up") and getattr(self._interpreter, "stats", {}).get("proposed", 0) == 0:
+        if not self._warmed_up and hasattr(self._interpreter, "warm_up"):
             self._interpreter.warm_up()
             self._gpu_monitor.mark_warmed()
+            self._warmed_shared_mib = self._gpu_monitor._warmed_shared_mib
+            self._warmed_up = True
+        elif self._warmed_shared_mib is not None:
+            self._gpu_monitor._warmed_shared_mib = self._warmed_shared_mib
 
         backend = _BackendAdapter(ctx.backend)
         ontology = dict(getattr(ctx, "ontology", {}) or {})
         init_ver = int(getattr(ctx, "initial_ledger_version", 1))
-        policy = SessionPolicy(phrasing=self.phrasing, allow_writes=self.allow_writes)
+        policy = SessionPolicy(phrasing=self.phrasing, allow_writes=self.allow_writes, inter_reply_gap_s=0.72)
         self._session = LiveSession(
             backend,
             policy,
@@ -250,6 +266,9 @@ class IntegratedCallArm:
                 telemetry["interpreter_stats"] = dict(getattr(self._interpreter, "stats", {}))
             if self._controller is not None:
                 telemetry["controller_stats"] = self._controller.stats()
+                if self._owns_controller:
+                    self._controller.close()
+                    self._controller = None
             self._call = None
             self._session = None
         if self._gpu_monitor is not None:

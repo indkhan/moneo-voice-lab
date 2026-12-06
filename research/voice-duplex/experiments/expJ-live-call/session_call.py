@@ -56,7 +56,7 @@ def make_session(
         deliver_cancelled=deliver_cancelled,
         now_fn=lambda: 0.0,
     )
-    pol = policy or SessionPolicy(phrasing=phrasing, allow_writes=allow_writes)
+    pol = policy or SessionPolicy(phrasing=phrasing, allow_writes=allow_writes, inter_reply_gap_s=0.72)
     return LiveSession(backend, pol, emit_event=emit)
 
 
@@ -247,13 +247,19 @@ class SessionCall(Call):
         if self.speaking is not None and self.playback and not self.session.is_speech_valid(self.speaking):
             plan = self.speaking
             self.emit("fenced_cut", at, speech_id=plan.speech_id, task_id=plan.task_id, revision=plan.revision)
+            self.emit(
+                "speech_cut", at,
+                speech_id=plan.speech_id, kind=plan.kind, task_id=plan.task_id,
+                figure_heard=False, reason="fence",
+            )
             self.session.on_speech_cut(plan, "fence", at)
             self.playback, self.offset, self.speaking, self.playing_since = b"", 0, None, None
 
-        # Wait briefly while a just-finished caller utterance is still being interpreted so we don't
-        # start speaking an answer that the caller's utterance is about to revise.
+        # Wait while caller audio is still finalizing in ASR or being interpreted so we never start
+        # speaking an answer that the caller's just-finished utterance is about to revise or clarify.
+        recognizing = bool(self.recognitions) or self.pending is not None
         interpreting = self.interpret_job is not None or bool(self.pending_transcripts)
-        idle = not self.playback and not self._caller_active() and not interpreting
+        idle = not self.playback and not self._caller_active() and not recognizing and not interpreting
         if idle and self.tts_job is None:
             plan = self.session.next_speech(at)
             if plan is not None:

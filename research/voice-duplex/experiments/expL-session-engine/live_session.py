@@ -45,6 +45,7 @@ class SessionPolicy:
     include_details: bool = False      # append individual transaction amounts
     revise_in_place: bool = True
     gap_s: float = 0.0
+    inter_reply_gap_s: float = 0.0
     answer_wait_s: float = 2.0
 
 
@@ -385,7 +386,7 @@ class LiveSession:
         if kind == "abstain":
             self.stats["abstentions"] += 1
             msg = action.get("speech") or (
-                "I do not have that information. I can check spending by category and month, or your account balances."
+                "I do not have that information in this sample ledger."
             )
             self._queue_immediate(SpeechPlan(
                 self._next_speech_id(), "abstain", msg,
@@ -885,6 +886,11 @@ class LiveSession:
             task = self.tasks.get(plan.task_id or "")
             if task is None:
                 return False
+            if (
+                self.pending_clarification is not None
+                and task.id in self.pending_clarification.candidates
+            ):
+                return False
             if not self.policy.fence:
                 return True
             ok = (
@@ -947,6 +953,8 @@ class LiveSession:
     def on_speech_complete(self, plan: SpeechPlan, at: float) -> None:
         if plan.kind in ("clarify", "approval_prompt"):
             self.quiet_until = max(self.quiet_until, at + self.policy.answer_wait_s)
+        elif plan.kind in ("result", "write_result", "write_declined") and self.policy.inter_reply_gap_s > 0:
+            self.quiet_until = max(self.quiet_until, at + self.policy.inter_reply_gap_s)
         if plan.kind == "result" and plan.task_id in self.tasks:
             task = self.tasks[plan.task_id]
             task.delivered_rev = plan.revision
@@ -968,6 +976,9 @@ class LiveSession:
             task.delivered_rev = plan.revision
             task.heard_any = True
             return
+        if reason == "fence":
+            self.quiet_until = max(self.quiet_until, at + 0.30)
+            return
         if reason == "barge" and self.policy.redeliver and self._valid(task, plan.result):
             task.result = plan.result
             if task.id not in self.ready:
@@ -987,6 +998,10 @@ class LiveSession:
             return task
 
     def _peek_ready_task(self) -> SessionTask | None:
+        # Hold back reads while an approved write is in flight so we don't start speaking
+        # a pre-write balance milliseconds before the write commits and advances the ledger.
+        if any(t.kind == "write" and t.attempt in self.live for t in self.tasks.values()):
+            return None
         # Hold back tasks whose referent is under active clarification so we never speak a candidate
         # the caller is trying to revise before they tell us which task they meant.
         blocked = set(self.pending_clarification.candidates) if self.pending_clarification is not None else set()
@@ -1030,19 +1045,17 @@ class LiveSession:
         money = format_money(prop.slots["amount_cents"], prop.slots["currency"])
         if prop.op == "transfer":
             return (
-                f"Confirm: transfer {money} from {prop.slots['from_account']} "
-                f"to {prop.slots['to_account']}? Say yes to approve or no to cancel."
+                f"Please confirm transferring {money} from {prop.slots['from_account']} "
+                f"to {prop.slots['to_account']}."
             )
         return (
-            f"Confirm: log {money} for {prop.slots['category']} in {prop.slots['period']}? "
-            f"Say yes to approve or no to cancel."
+            f"Please confirm logging {money} for {prop.slots['category']} in {prop.slots['period']}."
         )
 
     def _format_write_done(self, result: dict) -> str:
-        money = format_money(result["amount_cents"], result["currency"])
         if result["op"] == "transfer":
-            return f"Done. Transferred {money} from {result['from_account']} to {result['to_account']}."
-        return f"Done. Logged {money} for {result['category']} in {result['period']}."
+            return f"Transfer from {result['from_account']} to {result['to_account']} is complete."
+        return f"Logged your {result['category']} expense for {result['period']}."
 
     def _format_result_speech(self, task: SessionTask, result: dict) -> str:
         prefix = "Update: " if task.heard_any else ""

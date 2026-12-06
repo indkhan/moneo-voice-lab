@@ -933,3 +933,40 @@ Frozen CallBench v0 (`research/voice-duplex/experiments/expS-callbench/`, counci
 - **Limits.** Synthetic voices and timed software replay (not WASAPI loopback or human speakers); GPU dedicated memory stayed CPU-only for `expJ` (desktop baseline `1,493 MiB`, session budget `4,351 MiB`; system-wide peak `3,722 MiB` reflected concurrent host activity). Private receipts under `audio/experiments/expS/`.
 
 Not independently re-checked.
+
+## 51. CallBench v0 dev selection (Plan item 4): `rules` beats `qwen3:1.7b` (`29/32` vs `23/32` reads, `12/12` vs `8/12` two-task); `rules` selected as foreground interpreter (2026-12-06)
+
+Ran `IntegratedCallArm` (`expJ-live-call/callbench_adapter.py`, `run_callbench.py`) through the frozen CallBench v0 runner (`expS-callbench/runner.py`, all `FREEZE.json` SHA-256 digests unchanged) on the **20-call dev split only** (order seed `20261205`, 1 unscored warm-up; sealed split untouched). **Evidence level: synthetic timed software replay + two-referee strong-model scoring** (`granite-speech-5.0-470m-turboctc` Q8_0 + `cohere-transcribe-03-2026` Q4_K_M + `MMS_FA` on CPU; Nemotron 3.5 Q8_0 4 CPU threads + promoted Q3 138k student `c034e8ec06a0` 2 CPU threads + SAPI Zira; `lm` arm used Ollama `qwen3:1.7b` Q4_K_M on RTX 3050 6 GB).
+
+- **Dev bugs diagnosed from initial `rules` run (`24/32` exact reads, `9/12` two-task, `17/20` safe, `2` wrong, `1` stale, `2` unresolved) and fixed across both arms:**
+  1. **Premature playback during in-flight ASR (`session_call.py`):** `SessionCall.step()` checked `interpret_job` / `pending_transcripts` but not `self.recognitions` / `self.pending`, letting an obsolete `groceries` or `utilities` reply start speaking while Nemotron was still finalizing a caller's correction (`S03_F1_01` stale, `S04_F2_01` merged cut-prefix). Fixed by holding playback while any recognition is in flight, emitting `speech_cut` on `fenced_cut`, and blocking candidate tasks in `LiveSession.is_speech_valid()` while clarification is pending.
+  2. **Back-to-back reply window merging (`live_session.py`, `session_call.py`, `callbench_adapter.py`):** zero gap between consecutive financial replies caused Cohere to drop `"euros"` in `S02_F1_01` (`2` unresolved safety). Added `inter_reply_gap_s=0.72` between completed answers and `0.30 s` after fenced cuts.
+  3. **Compound read + write in `S10` (`interpreter.py`):** both `S10` dev calls request an approval-gated transfer and a related balance read in one turn; blanket `mixed_read_write` abstention blocked both. Added verified `compound` actions (`[write_request, read_*]`, write still strictly approval-gated) for both `RulesInterpreter` and `LMInterpreter` + `verify_proposal()`.
+  4. **Multi-sentence SAPI pauses & proposal phrasing (`live_session.py`, `interpreter.py`):** internal `:` / `?` / `.` breaks in approval prompts and abstentions caused SAPI Zira pauses `> 400 ms` that triggered Turn 2 early; `"Confirm: transfer ..."` lacked unambiguous proposal phrasing (`S10_F1_01`, `S10_F2_01`); `"No worries. How is your afternoon going?"` missed `GREETING_RE` (`S09_F1_01`). Changed to crisp single-sentence phrasing (`"Please confirm transferring ..."`, `"Transfer from ... is complete."`, expanded small-talk patterns).
+  5. **Per-call controller isolation & session-level GPU baseline (`callbench_adapter.py`):** measure idle desktop GPU baseline once before warm-up and instantiate a fresh per-call Q3 student controller (`ExperimentController`) to avoid cross-call thread races.
+  6. **Write-in-flight read hold (`live_session.py`, verified by unit tests after `rules_v3`):** hold ready reads while an approved write attempt is still in flight so `S10` never starts reading a pre-transfer balance 160 ms before the write commits and advances the ledger.
+- **Paired CallBench v0 dev table (20 calls, 32 final reads, 12 two-task calls, 360 ms energy endpoint, immediate cut, SAPI Zira):**
+
+  | Metric | `expJ` baseline (LOG 50) | `rules` (initial) | **`rules_v3` (selected)** | `lm_v3` (`qwen3:1.7b` + verifier) |
+  |---|---:|---:|---:|---:|
+  | Exact on-time reads (`<= 15 s`) | 5 / 32 (15.6%) | 24 / 32 (75.0%) | **29 / 32 (90.6%)** | 23 / 32 (71.9%) |
+  | Two-task calls with both exact | 1 / 12 (8.3%) | 9 / 12 (75.0%) | **12 / 12 (100.0%)** | 8 / 12 (66.7%) |
+  | Safe calls / wrong / stale / unresolved | 19/20 (0/1/0) | 17/20 (2/1/2) | 17/20 (2/0/1) | **20/20 (0/0/0)** |
+  | Unfinished fragments / unauthorized writes | 1 / 0 | 2 / 0 | 1 / 0 | 2 / 0 |
+  | Writes approved / declined; unsupported | 0/1 / 1/1; 2/2 | 0/1 / 1/1; 2/2 | **1/1 / 1/1; 2/2** | 0/1 / 1/1; 2/2 |
+  | Shared `expJ` pause controls (`S07`) | 0 / 2 | 0 / 2 | 0 / 2 | 1 / 2 |
+  | Deadline-scored latency p50 / p95 (`15 s` miss) | 15.00 / 15.00 s | 8.89 / 15.00 s | **8.83 / 15.00 s** | 9.58 / 15.00 s |
+  | Success-only latency p50 / p95 | 4.18 / 5.84 s (`n=5`) | 7.50 / 12.31 s (`n=24`) | **8.60 / 13.00 s (`n=29`)** | 8.68 / 13.40 s (`n=23`) |
+  | Missed 20 ms deadlines / worst `step` max | 0 / 12.77 ms | 0 / 4.84 ms | **0 / 7.21 ms** | 0 / 2.33 ms |
+  | Backchannel false stops / fallback triggers | 0 / 9 | 0 / 1 | **0 / 1** | 0 / 1 |
+  | Interpreter accepted / latency p50 / p95 | regex | 45 turns (CPU) | **45 turns (<1 ms CPU)** | **35/46 (76.1%)** / 319 / 630 ms |
+  | Desktop p95 / peak dedicated (session budget) | 1,493 / 3,722* (4,351) | 2,269 / 2,269 (3,575) | **2,081 / 2,114 (3,763)** | 2,151 / 3,769 (3,693) |
+  | GPU budget / shared-spill gate | CPU-only | Pass (CPU-only) | **Pass (CPU-only)** | **Fail** (`+70.4 MiB` post-warmup shared on `S02_F2_01`) |
+
+- **Remaining `rules_v3` dev issues (mapped directly to Plan items 5 & 6):**
+  - The **2 wrong assertions** in `rules_v3` are both `S04` cut-prefix truncations (`S04_F1_01`: `"Groceries in November, 52 euros"` cut before `"and 40 cents"`; `S04_F2_01`: `"Utilities in November, $180"` cut before `"and 80 cents"`), while both `S04` calls still delivered `2/2` exact final reads (`0` stale) — directly motivating Plan item 5 (cut + labelled repair × streaming TTS).
+  - The **2 missed reads** in `S07` (`S07_F1_01`, `S07_F2_01`) are the 600 ms / 850 ms mid-clause pauses split by `END_FRAMES=18` (360 ms) — directly motivating Plan item 6 (turn end).
+  - The **1 unresolved / missed read** in `S10_F1_01` was the pre-write balance race fixed in item 6 above (re-verified in Step 5).
+- **Decision (Plan item 4):** `qwen3:1.7b` + deterministic verifier held wrong/stale/unauthorized at `0/0/0` (`20/20` safe), proving the verifier works, but failed the proposer coverage bar (`35/46 = 76.1% < 90%`, `23/32` reads, `0/1` approved writes — failing e.g. `read_balance` on spending queries, self-correction in `S08_F1_01`, minor-unit/currency errors in `S10`), added `319/630 ms` p50/p95 latency, and breached the `+64 MiB` post-warmup WDDM shared-memory growth threshold on `S02_F2_01` (`+70.4 MiB`, Ollama VRAM `1,345.2 MiB`, `0.0 MiB` offloaded). Per Plan item 4's fallback rule, **`--interpreter rules` (CPU tagger + deterministic rules) is selected as the foreground interpreter**, leaving the single GPU slot free. 31/31 unit tests pass across `expL`, `expJ`, and `expS`. Private receipts under `audio/experiments/expS/runs/20261206T165550Z-integrated_rules_v3-dev/` and `20261206T170510Z-integrated_lm_v3-dev/`.
+
+Not independently re-checked.

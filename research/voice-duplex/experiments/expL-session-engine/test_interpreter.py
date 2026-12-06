@@ -106,16 +106,23 @@ class InterpreterTests(unittest.TestCase):
         self.assertEqual(ok["proposal_id"], "p1_r1")
         self.assertEqual(ok["revision"], 1)
 
-    def test_mandatory_abstention_on_unsupported_and_mixed(self):
+    def test_mandatory_abstention_on_unsupported_and_compound_read_write(self):
         ctx = make_ctx()
         for q in (
             "What is my bitcoin balance?",
             "How much did I spend on rent in December?",
             "What's the weather in Berlin?",
-            "How much did I spend on groceries in November and transfer fifty euros to savings?",
         ):
             with self.subTest(q=q):
                 self.assertEqual(self.rules.interpret(q, ctx)["kind"], "abstain")
+        # Compound read + write produces approval-gated write_request + safe read (never executes write directly)
+        comp = self.rules.interpret(
+            "Transfer fifty euros from checking to savings and show my savings balance.", ctx
+        )
+        self.assertEqual(comp["kind"], "compound")
+        self.assertEqual([a["kind"] for a in comp["actions"]], ["write_request", "read_balance"])
+        self.assertEqual(comp["actions"][0]["amount_cents"], 5000)
+        self.assertEqual(comp["actions"][1]["account"], "savings")
 
     def test_verifier_catches_lm_hallucinations_and_ambiguity(self):
         two_spend = [

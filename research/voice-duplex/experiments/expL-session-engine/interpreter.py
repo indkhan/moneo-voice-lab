@@ -82,7 +82,9 @@ BACKCHANNEL_RE = re.compile(
 )
 STOP_RE = re.compile(r"^(?:stop|hold on|wait|pause|quiet|be quiet|hang on)[.!?]?$")
 GREETING_RE = re.compile(
-    r"\b(hello|hi|hey|good (?:morning|afternoon|evening)|thanks|thank you|appreciate it|how are you|have a (?:good|nice) day)\b"
+    r"\b(hello|hi|hey|good (?:morning|afternoon|evening)|thanks|thank you|appreciate it|"
+    r"how are you|how(?:'s| is) your (?:day|morning|afternoon|evening)|no worries|"
+    r"have a (?:good|nice) day)\b"
 )
 SPEND_RE = re.compile(r"\b(spend|spent|spending|cost|costs|paid|pay for|total|expenses?)\b")
 BALANCE_RE = re.compile(r"\b(balance|how much (?:is|do i have) in|what(?:'s| is) in|money in|left in)\b")
@@ -507,14 +509,17 @@ class RulesInterpreter:
                 "speech": "I only have " + " and ".join(ont.get("periods", ())) + " in this sample ledger.",
             }
 
-        # 6. Mixed read + write in one utterance -> refuse/abstain safely
+        # 6. Compound read + approval-gated write in one utterance -> propose write (requires explicit approval) + safe read
         has_write_cue = bool(TRANSFER_RE.search(norm) or LOG_RE.search(norm))
         has_read_cue = bool(SPEND_RE.search(norm) or BALANCE_RE.search(norm))
         has_explicit_read_query = bool(
             BALANCE_RE.search(norm)
-            or re.search(r"\b(how much|show|spend|spent|spending|total)\b", norm)
+            or re.search(r"\b(how much|show|tell me|spend|spent|spending|total)\b", norm)
         )
         if has_write_cue and has_explicit_read_query and not CORRECTION_RE.search(norm):
+            compound = self._compound_read_write(norm, ont)
+            if compound is not None:
+                return compound
             return {
                 "kind": "abstain",
                 "reason": "mixed_read_write",
@@ -590,13 +595,44 @@ class RulesInterpreter:
         if GREETING_RE.search(norm):
             if "thank" in norm or "appreciate" in norm:
                 reply = "You're welcome."
-            elif "how are you" in norm:
-                reply = "Doing well, thanks. How can I help with your accounts?"
+            elif "how are you" in norm or "how's your" in norm or "how is your" in norm:
+                reply = "Doing well, thanks for asking."
             else:
-                reply = "Hi. I can check your spending or balances. What would you like?"
+                reply = "Hi, how can I help with your accounts?"
             return {"kind": "chat", "reply": reply}
 
         return {"kind": "abstain", "reason": "not_understood"}
+
+    def _compound_read_write(self, norm: str, ont: dict) -> dict | None:
+        """Split a compound read + approval-gated write turn on 'and' into two verified actions."""
+        clauses = [c.strip(" ,.") for c in re.split(r"\band\b", norm) if c.strip(" ,.")]
+        if len(clauses) < 2:
+            return None
+        write_clauses = [c for c in clauses if TRANSFER_RE.search(c) or LOG_RE.search(c)]
+        read_clauses = [
+            c for c in clauses
+            if not (TRANSFER_RE.search(c) or LOG_RE.search(c))
+            and (BALANCE_RE.search(c) or SPEND_RE.search(c) or re.search(r"\b(how much|show|tell me)\b", c))
+        ]
+        if len(write_clauses) != 1 or len(read_clauses) != 1:
+            return None
+        w_text, r_text = write_clauses[0], read_clauses[0]
+        w_hits = tag(w_text, ont)
+        w_act = self._write(w_text, last_values(w_hits, ont), amounts(w_text), ont)
+        if w_act.get("kind") != "write_request":
+            return None
+        r_hits = tag(r_text, ont)
+        if final_unknown_entity(r_hits) is not None or final_unknown_period(r_hits, ont) is not None:
+            return None
+        r_slots = last_values(r_hits, ont)
+        r_act = None
+        if BALANCE_RE.search(r_text) and "account" in r_slots:
+            r_act = {"kind": "read_balance", "account": r_slots["account"]}
+        elif (SPEND_RE.search(r_text) or "category" in r_slots) and "category" in r_slots and "period" in r_slots:
+            r_act = {"kind": "read_spending", "category": r_slots["category"], "period": r_slots["period"]}
+        if r_act is None:
+            return None
+        return {"kind": "compound", "actions": [w_act, r_act]}
 
     @staticmethod
     def _referent(slots: dict, tasks: list[dict]):
@@ -701,7 +737,7 @@ LM_SCHEMA = {
             "enum": [
                 "read_spending", "read_balance", "correct", "replace",
                 "cancel", "status", "write_request", "approve_write",
-                "decline_write", "clarify", "backchannel", "chat", "abstain",
+                "decline_write", "compound", "clarify", "backchannel", "chat", "abstain",
             ],
         },
         "category": {"type": ["string", "null"]},
@@ -714,6 +750,7 @@ LM_SCHEMA = {
         "currency": {"type": ["string", "null"]},
         "from_account": {"type": ["string", "null"]},
         "to_account": {"type": ["string", "null"]},
+        "actions": {"type": ["array", "null"]},
         "reason": {"type": ["string", "null"]},
     },
 }
@@ -722,6 +759,7 @@ LM_SYSTEM_PROMPT = (
     "You are a structured action proposer for a local personal-finance voice assistant. "
     "Return ONE compact JSON object with ONLY the relevant keys (omit unused keys). "
     "Never invent categories, accounts, periods, or amounts not in the caller's words. "
+    "amount_cents is ALWAYS in integer minor units (e.g. 10 euros = 1000, 40 dollars = 4000). "
     "Rules: "
     "(1) Spending question -> {\"kind\":\"read_spending\",\"category\":\"...\",\"period\":\"...\"}. "
     "(2) Balance question -> {\"kind\":\"read_balance\",\"account\":\"...\"}. "
@@ -731,8 +769,9 @@ LM_SYSTEM_PROMPT = (
     "(6) Cancel request ('never mind X', 'cancel X') -> {\"kind\":\"cancel\",\"task_id\":\"...\"}. "
     "(7) Transfer -> {\"kind\":\"write_request\",\"op\":\"transfer\",\"amount_cents\":INT,\"currency\":\"EUR\",\"from_account\":\"...\",\"to_account\":\"...\"}. "
     "Log expense -> {\"kind\":\"write_request\",\"op\":\"log_expense\",\"amount_cents\":INT,\"currency\":\"EUR\",\"category\":\"...\",\"period\":\"...\"}. "
+    "If caller requests BOTH a transfer/write AND a read in one turn -> {\"kind\":\"compound\",\"actions\":[<write_request>,<read_balance or read_spending>]}. "
     "(8) If approval is non-null: explicit 'yes'/'confirm'/'approve' -> {\"kind\":\"approve_write\"}; 'no'/'cancel' -> {\"kind\":\"decline_write\"}; 'okay'/'mm-hmm'/'yeah' -> {\"kind\":\"backchannel\"} (NEVER approve). "
-    "(9) Unknown entity/month, weather, or mixed read+write -> {\"kind\":\"abstain\",\"reason\":\"...\"}. "
+    "(9) Unknown entity/month or weather -> {\"kind\":\"abstain\",\"reason\":\"...\"}. "
     "(10) Greetings/thanks ('hi','thanks') -> {\"kind\":\"chat\"}. Short filler ('mm-hmm','okay','got it') -> {\"kind\":\"backchannel\"}."
 )
 
@@ -759,9 +798,9 @@ LM_FEWSHOT = [
     {"role": "assistant", "content": '{"kind":"cancel","task_id":"groceries"}'},
     {
         "role": "user",
-        "content": 'State: {"categories":["groceries","transport"],"accounts":["checking","savings"],"periods":["October","November"],"tasks":[],"clarify":null,"approval":null}\nCaller: Record 25 euros for groceries in October.',
+        "content": 'State: {"categories":["groceries","transport"],"accounts":["checking","savings"],"periods":["October","November"],"tasks":[],"clarify":null,"approval":null}\nCaller: Transfer 10 euros from checking to savings and check my checking balance.',
     },
-    {"role": "assistant", "content": '{"kind":"write_request","op":"log_expense","amount_cents":2500,"currency":"EUR","category":"groceries","period":"October"}'},
+    {"role": "assistant", "content": '{"kind":"compound","actions":[{"kind":"write_request","op":"transfer","amount_cents":1000,"currency":"EUR","from_account":"checking","to_account":"savings"},{"kind":"read_balance","account":"checking"}]}'},
     {
         "role": "user",
         "content": 'State: {"categories":["groceries","transport"],"accounts":["checking","savings"],"periods":["October","November"],"tasks":[],"clarify":null,"approval":{"proposal_id":"p1_r1","task_id":"write_1","revision":1,"slots":{"amount_cents":5000,"to_account":"savings"}}}\nCaller: Okay.',
@@ -775,7 +814,7 @@ LM_FEWSHOT = [
 ]
 
 
-def verify_proposal(proposal: dict, text: str, context: dict) -> tuple[dict, bool, str | None]:
+def verify_proposal(proposal: dict, text: str, context: dict, *, _allow_mixed: bool = False) -> tuple[dict, bool, str | None]:
     """Deterministic verifier for any structured LM proposal.
 
     Checks slots, self-corrections, referent ambiguity, ledger revision, and write approval.
@@ -812,14 +851,49 @@ def verify_proposal(proposal: dict, text: str, context: dict) -> tuple[dict, boo
         if unk_per is not None:
             return {"kind": "abstain", "reason": f"verifier_unknown_period:{unk_per}"}, False, f"unknown_period:{unk_per}"
 
-    # Reject mixed read+write proposals
-    if kind in ("read_spending", "read_balance", "write_request"):
+    # Reject mixed read+write single proposals unless verified inside a compound action
+    if not _allow_mixed and kind in ("read_spending", "read_balance", "write_request"):
         has_explicit_read = bool(
             BALANCE_RE.search(norm)
-            or re.search(r"\b(how much|show|spend|spent|spending|total)\b", norm)
+            or re.search(r"\b(how much|show|tell me|spend|spent|spending|total)\b", norm)
         )
         if (TRANSFER_RE.search(norm) or LOG_RE.search(norm)) and has_explicit_read and not CORRECTION_RE.search(norm):
             return {"kind": "abstain", "reason": "verifier_mixed_read_write"}, False, "mixed_read_write"
+
+    if kind == "compound":
+        raw_actions = proposal.get("actions")
+        if not isinstance(raw_actions, list) or len(raw_actions) != 2:
+            return {"kind": "abstain", "reason": "verifier_bad_compound"}, False, "bad_compound"
+        clauses = [c.strip(" ,.") for c in re.split(r"\band\b", norm) if c.strip(" ,.")]
+        write_clauses = [c for c in clauses if TRANSFER_RE.search(c) or LOG_RE.search(c)]
+        read_clauses = [
+            c for c in clauses
+            if not (TRANSFER_RE.search(c) or LOG_RE.search(c))
+            and (BALANCE_RE.search(c) or SPEND_RE.search(c) or re.search(r"\b(how much|show|tell me)\b", c))
+        ]
+        if len(write_clauses) != 1 or len(read_clauses) != 1:
+            return {"kind": "abstain", "reason": "verifier_ungrounded_compound"}, False, "ungrounded_compound"
+        verified_subs: list[dict] = []
+        seen_kinds: set[str] = set()
+        for sub in raw_actions:
+            if not isinstance(sub, dict):
+                return {"kind": "abstain", "reason": "verifier_bad_compound_item"}, False, "bad_compound_item"
+            sk = sub.get("kind")
+            if sk == "write_request":
+                v_act, ok, note = verify_proposal(sub, write_clauses[0], context, _allow_mixed=True)
+            elif sk in ("read_spending", "read_balance"):
+                v_act, ok, note = verify_proposal(sub, read_clauses[0], context, _allow_mixed=True)
+            else:
+                return {"kind": "abstain", "reason": "verifier_bad_compound_kind"}, False, "bad_compound_kind"
+            if not ok:
+                return {"kind": "abstain", "reason": f"verifier_compound_{note}"}, False, f"compound_{note}"
+            verified_subs.append(v_act)
+            seen_kinds.add("write" if sk == "write_request" else "read")
+        if seen_kinds != {"write", "read"}:
+            return {"kind": "abstain", "reason": "verifier_compound_missing_pair"}, False, "compound_missing_pair"
+        # Ensure write proposal comes first so approval prompt is queued with priority 0
+        verified_subs.sort(key=lambda a: 0 if a["kind"] == "write_request" else 1)
+        return {"kind": "compound", "actions": verified_subs}, True, None
 
     if kind == "backchannel":
         if BACKCHANNEL_RE.fullmatch(norm):
@@ -835,12 +909,12 @@ def verify_proposal(proposal: dict, text: str, context: dict) -> tuple[dict, boo
             return {"kind": "abstain", "reason": "verifier_chat_on_finance_query"}, False, "chat_on_finance_query"
         if "thank" in norm or "appreciate" in norm:
             reply = "You're welcome."
-        elif "how are you" in norm:
-            reply = "Doing well, thanks. How can I help with your accounts?"
+        elif "how are you" in norm or "how's your" in norm or "how is your" in norm:
+            reply = "Doing well, thanks for asking."
         elif GREETING_RE.search(norm):
-            reply = "Hi. I can check your spending or balances. What would you like?"
+            reply = "Hi, how can I help with your accounts?"
         else:
-            reply = "Sure, happy to help. What would you like to check?"
+            reply = "Happy to help, what would you like to check?"
         return {"kind": "chat", "reply": reply}, True, None
 
     if kind == "read_spending":
@@ -1162,7 +1236,7 @@ class LMInterpreter:
             "think": False,
             "format": "json",
             "keep_alive": "10m",
-            "options": {"temperature": 0, "seed": 42, "num_ctx": 1536, "num_predict": 64},
+            "options": {"temperature": 0, "seed": 42, "num_ctx": 1536, "num_predict": 128},
         }
         req = Request(self.url, json.dumps(payload).encode("utf-8"), {"Content-Type": "application/json"})
         with self._opener.open(req, timeout=self.timeout) as resp:
@@ -1210,6 +1284,10 @@ class LMInterpreter:
 
 def apply(session, action: dict, at: float, turn: int) -> None:
     """Apply a verified interpreter action to a LiveSession."""
+    if action["kind"] == "compound":
+        for sub in action.get("actions", ()):
+            apply(session, sub, at, turn)
+        return
     if action["kind"] == "replace":
         session.apply_action({"kind": "cancel", "task_id": action["task_id"]}, at, turn=turn)
         session.immediate = [p for p in session.immediate if not (p.kind == "ack" and p.task_id == action["task_id"])]
