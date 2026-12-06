@@ -1,0 +1,111 @@
+{
+  "benchmark": "CallBench v0",
+  "freeze_seed": 20261205,
+  "frozen_utc": "2026-12-06T16:12:08+00:00",
+  "spec_sha256": "ddac6280a727a608b06035efa8eedfa78f1c205806afd41afe330869591d03b7",
+  "generator_sha256": {
+    "audio_utils.py": "8d2ab12ae43ca2056aa1222c054eb86e5ac17116b629da42ced4dabb66ba906a",
+    "fixtures_spec.py": "13186c5934ea2015bc00f3619b43c8331f50b3b2664f1a69782863fc6459ac25",
+    "tts_worker.py": "4c38f437e6528e235e7b7ed479a3231b0654e0bd228b2e53e7ee045bdcb02fd5",
+    "generate_fixtures.py": "1d7f586972041d211eee0b36fc0c62361d4738ea82a7c4d6d603394ffa56a34a"
+  },
+  "referees": {
+    "granite-speech-5.0-470m-turboctc": "0408fe0b33be19af5be423d8ba6b43768608b6f065e1ac97b78c84b55c140738",
+    "cohere-transcribe-03-2026": "0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb",
+    "aligner": "torchaudio.pipelines.MMS_FA"
+  },
+  "voices": {
+    "sapi_david": {
+      "split": "dev",
+      "engine": "sapi",
+      "voice_id": "Microsoft David Desktop",
+      "gender": "male",
+      "locale": "en-US",
+      "provenance": "Used in expJ replay and expP/Q SAPI probe; never in controller training."
+    },
+    "phonon_hadley": {
+      "split": "dev",
+      "engine": "phonon",
+      "voice_id": "Hadley",
+      "catalog_id": "bXwrkHhURL1VFJdG",
+      "model": "hf://gradium/phonon-31m-en@92741c5b07d085ff840e26fea8ce43110b87852f",
+      "catalog": "gradium/phonon-voices@da6c9ec0d47be8df5c87c730a3aa97187f3229c3",
+      "gender": "female",
+      "locale": "en-US",
+      "provenance": "expP/Q dev voice; never in controller training."
+    },
+    "phonon_miles": {
+      "split": "dev",
+      "engine": "phonon",
+      "voice_id": "Miles",
+      "catalog_id": "d9XCyhjo4JhkHF1d",
+      "model": "hf://gradium/phonon-31m-en@92741c5b07d085ff840e26fea8ce43110b87852f",
+      "catalog": "gradium/phonon-voices@da6c9ec0d47be8df5c87c730a3aa97187f3229c3",
+      "gender": "male",
+      "locale": "en-US",
+      "provenance": "expP/Q dev voice; never in controller training."
+    },
+    "pocket_alba": {
+      "split": "dev",
+      "engine": "pocket",
+      "voice_id": "alba",
+      "model": "kyutai/pocket-tts-without-voice-cloning@a7056f505a4a8ca72d8b5fb1440071d6f1a35739",
+      "language": "english",
+      "gender": "female",
+      "locale": "en",
+      "provenance": "Fresh to expJ/M/P/Q training and selection."
+    },
+    "pocket_marius": {
+      "split": "sealed",
+      "engine": "pocket",
+      "voice_id": "marius",
+      "model": "kyutai/pocket-tts-without-voice-cloning@a7056f505a4a8ca72d8b5fb1440071d6f1a35739",
+      "language": "english",
+      "gender": "male",
+      "locale": "en",
+      "provenance": "100% fresh to all lab training and selection."
+    },
+    "pocket_cosette": {
+      "split": "sealed",
+      "engine": "pocket",
+      "voice_id": "cosette",
+      "model": "kyutai/pocket-tts-without-voice-cloning@a7056f505a4a8ca72d8b5fb1440071d6f1a35739",
+      "language": "english",
+      "gender": "female",
+      "locale": "en",
+      "provenance": "100% fresh to all lab training and selection."
+    }
+  },
+  "dev": {
+    "num_calls": 20,
+    "num_final_reads": 32,
+    "manifest_sha256": "d159ed8ad1ffde6f48ff5d4b42be6a52312df356484a3be39f435509ea5c3ae2",
+    "wav_set_sha256": "4e76731117b0cb7b11e8ad997824c6d367e7b78c5a65e39939ab8d1c21e18da9",
+    "script_set_sha256": "25d414b54fd4926b01bf2a0b048df3073f1c28145848fd9ae031e7e7c9e114cb"
+  },
+  "sealed": {
+    "num_calls": 48,
+    "num_final_reads": 72,
+    "manifest_sha256": "cbf1fa73fc6bd9c9fbe096ba1f39a765f3883a71af989e542bba7680a5a93784",
+    "wav_set_sha256": "12bf1d8838a9ccb3020a61d55af2bc564dd151bb20b93d89e1fc90aff03e3b4b",
+    "script_set_sha256": "cdd271b6ba1ec60dd99f91962b17298f8151d949f11d9292bda6f54f05f9d9be"
+  },
+  "scorer_controls": {
+    "num_controls": 48,
+    "manifest_sha256": "91b07dcff7ed75383f71f8d8cb5fb25626e7012791b6d1fd5cba4b9cb71332e0",
+    "wav_set_sha256": "e7ea3fedfab9f8ec6793c37d765f1d8a4b7d4885903e51686f0f1207fa6136e0"
+  },
+  "scorer_sha256": {
+    "text_parser.py": "eccce292df7168ce2227748ffe4ed4f2b3dbc49d80bfe61bef81f963ab0fa2f1",
+    "aligner.py": "195480e60268dd5d2e577d0c50ac7c97f712cd317101c8dd6c42ecec4c8c6f68",
+    "scorer.py": "82ca5800f8771090e0c25a087cf044eb86fb383b3eed3926707e1456f02f57fc",
+    "validate_controls.py": "898654831b57d3e1bfe4eb4ab3a1a964de6713d6c58bd14bd648c1094247bce4"
+  },
+  "runner_sha256": {
+    "arm_interface.py": "20f57dff00b8429b7a88829fa2cc0eb05a76f2a21940c9d808c0e5062baee48a",
+    "backend_sim.py": "d02f5f6955155cb7d0b0741f64001cd3eb452ea3a5fee3753a84987d735bd008",
+    "playback_monitor.py": "1f391bded4b0f32723990a7446bbfb109d464f26f3c5b59f68bd205b9ab951f5",
+    "runner.py": "cfa6e3cc16dd397a54cebd7f4e060dcef879b6b30fbb18e56c39b7ef03f09c58",
+    "expj_arm.py": "372150caf6a744ab142731584c13efdfbfcc6dcbe055c19dd4cc64bf7ba83c03"
+  }
+}
