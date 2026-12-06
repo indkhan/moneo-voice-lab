@@ -1,0 +1,153 @@
+{
+  "run_utc": "2026-12-06T16:04:11+00:00",
+  "evidence_level": "strong-model",
+  "hardware": {
+    "os": "Windows-10-10.0.26200-SP0",
+    "python": "3.11.9",
+    "processor": "Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",
+    "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "gpu_driver": "581.86"
+  },
+  "manifest_sha256": "785766c836ca5dde1fa49a3ceaabbb4eb1fcdf14d4442fb8f5093f7ccc7f94d8",
+  "validation_controls_manifest_sha256": "123b8ae73fb9f4650919fd723907a873c8c08e104b8ab35497cc361bc344f416",
+  "splits": {
+    "train": 143,
+    "dev": 40,
+    "total_train_dev": 183,
+    "sealed_test_excluded": 86
+  },
+  "referees": {
+    "A": {
+      "referee": {
+        "name": "cohere-transcribe-03-2026",
+        "family": "cohere",
+        "hf_repo": "handy-computer/cohere-transcribe-03-2026-gguf",
+        "hf_revision": "7353b6040bdc1be9e5a3823d99d5fe12afe88264",
+        "rel_path": "cohere-transcribe-03-2026/cohere-transcribe-03-2026-Q4_K_M.gguf",
+        "expected_sha256": "0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb",
+        "quantization": "Q4_K_M",
+        "params": "2B",
+        "license": "Apache-2.0",
+        "known_shared_sources": "Public English ASR corpora (e.g. LibriSpeech, CommonVoice, GigaSpeech, VoxPopuli, People's Speech) may overlap with other open ASR models.",
+        "size_bytes": 1558162944,
+        "verified_sha256": "0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb"
+      },
+      "runtime": {
+        "library": "transcribe_cpp",
+        "version": "0.4.2",
+        "backend": "vulkan",
+        "threads": 4,
+        "hints": null,
+        "language": "en"
+      },
+      "gpu_memory": {
+        "before_mib": 1512,
+        "after_load_mib": 3001,
+        "peak_used_mib": 3183,
+        "after_close_mib": 1355,
+        "total_mib": 6144
+      },
+      "stats": {
+        "clips": 183,
+        "decoded_now": 183,
+        "cached": 0,
+        "failed": 0,
+        "load_s": 7.868,
+        "total_audio_s": 1076.303,
+        "total_decode_s": 74.778,
+        "rtf": 0.0695
+      }
+    },
+    "B": {
+      "referee": {
+        "name": "voxtral-mini-4b-realtime-2602",
+        "family": "voxtral",
+        "hf_repo": "handy-computer/voxtral-mini-4b-realtime-2602-gguf",
+        "hf_revision": "7fd3d424fc558edca2c53808578b0541ef52a81a",
+        "rel_path": "voxtral-mini-4b-realtime-2602/Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf",
+        "expected_sha256": "39dc1f65539373a406edea7490505822d77c12edff521744678717eef4da4723",
+        "quantization": "Q4_K_M",
+        "params": "4B",
+        "license": "Apache-2.0",
+        "known_shared_sources": "Public English/multilingual speech corpora may overlap with other open ASR models.",
+        "size_bytes": 2830493984,
+        "verified_sha256": "39dc1f65539373a406edea7490505822d77c12edff521744678717eef4da4723"
+      },
+      "runtime": {
+        "library": "transcribe_cpp",
+        "version": "0.4.2",
+        "backend": "vulkan",
+        "threads": 4,
+        "hints": null,
+        "language": "en"
+      },
+      "gpu_memory": {
+        "before_mib": 1355,
+        "after_load_mib": 4083,
+        "peak_used_mib": 4416,
+        "after_close_mib": 1386,
+        "total_mib": 6144
+      },
+      "stats": {
+        "clips": 183,
+        "decoded_now": 183,
+        "cached": 0,
+        "failed": 0,
+        "load_s": 15.043,
+        "total_audio_s": 1076.303,
+        "total_decode_s": 507.887,
+        "rtf": 0.4719
+      }
+    }
+  },
+  "acceptance": {
+    "overall": {
+      "accepted": 135,
+      "unresolved": 48,
+      "total": 183,
+      "accepted_rate": 0.7377,
+      "target_ge_60_of_183": true
+    },
+    "train": {
+      "total": 143,
+      "accepted": 108,
+      "accepted_exact_word_match": 100,
+      "unresolved": 35,
+      "accepted_with_money": 29,
+      "accepted_with_correction": 18,
+      "accepted_rate": 0.7552,
+      "unresolved_reasons": {
+        "lexical_diff_gt_10pct": 25,
+        "entity_preposition_mismatch": 17,
+        "merchant_account_mismatch": 8,
+        "empty_mismatch": 2,
+        "bare_number_mismatch": 2,
+        "monetary_mismatch": 1,
+        "correction_flag_mismatch": 1,
+        "polarity_mismatch": 1,
+        "period_mismatch": 3
+      }
+    },
+    "dev": {
+      "total": 40,
+      "unresolved": 13,
+      "accepted": 27,
+      "accepted_exact_word_match": 21,
+      "accepted_with_money": 11,
+      "accepted_with_correction": 5,
+      "accepted_rate": 0.675,
+      "target_ge_30_of_40": false,
+      "unresolved_reasons": {
+        "entity_preposition_mismatch": 10,
+        "merchant_account_mismatch": 5,
+        "lexical_diff_gt_10pct": 3,
+        "correction_flag_mismatch": 1,
+        "bare_number_mismatch": 1
+      }
+    }
+  },
+  "exports_sha256": {
+    "strong-model-train.jsonl": "14622360a9b5d2e8300b9aa6aaf16392a11f68d19d7719bcf7a2054355b1d10b",
+    "strong-model-dev.jsonl": "ec1adc181485ce1796532c841594a3ff5af59bd9ecb963ec3176e2911fbaf594"
+  }
+}

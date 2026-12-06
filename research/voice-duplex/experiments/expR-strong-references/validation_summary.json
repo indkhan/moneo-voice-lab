@@ -1,0 +1,336 @@
+{
+  "run_utc": "2026-12-06T15:52:14+00:00",
+  "hardware": {
+    "os": "Windows-10-10.0.26200-SP0",
+    "python": "3.11.9",
+    "processor": "Intel64 Family 6 Model 151 Stepping 2, GenuineIntel",
+    "gpu": "NVIDIA GeForce RTX 3050 6GB Laptop GPU",
+    "gpu_driver": "581.86"
+  },
+  "controls_manifest_sha256": "123b8ae73fb9f4650919fd723907a873c8c08e104b8ab35497cc361bc344f416",
+  "controls_counts": {
+    "total": 56,
+    "owner_reading": 26,
+    "silence": 5,
+    "planted_error_audit": 16
+  },
+  "referees": {
+    "cohere-transcribe-03-2026": {
+      "referee": {
+        "name": "cohere-transcribe-03-2026",
+        "family": "cohere",
+        "hf_repo": "handy-computer/cohere-transcribe-03-2026-gguf",
+        "hf_revision": "7353b6040bdc1be9e5a3823d99d5fe12afe88264",
+        "rel_path": "cohere-transcribe-03-2026/cohere-transcribe-03-2026-Q4_K_M.gguf",
+        "expected_sha256": "0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb",
+        "quantization": "Q4_K_M",
+        "params": "2B",
+        "license": "Apache-2.0",
+        "known_shared_sources": "Public English ASR corpora (e.g. LibriSpeech, CommonVoice, GigaSpeech, VoxPopuli, People's Speech) may overlap with other open ASR models.",
+        "size_bytes": 1558162944,
+        "verified_sha256": "0ea56826d8bd5d74b7143a4a04e022dc1bb75452cfae49d98b6acb0c1d16a1fb"
+      },
+      "runtime": {
+        "library": "transcribe_cpp",
+        "version": "0.4.2",
+        "backend": "vulkan",
+        "threads": 4,
+        "hints": null,
+        "language": "en"
+      },
+      "gpu_memory": {
+        "before_mib": 1497,
+        "after_load_mib": null,
+        "peak_used_mib": 1497,
+        "after_close_mib": 1497,
+        "total_mib": 6144
+      },
+      "stats": {
+        "clips": 56,
+        "decoded_now": 0,
+        "cached": 56,
+        "failed": 0,
+        "load_s": 0.0,
+        "total_audio_s": 230.75,
+        "total_decode_s": 11.289,
+        "rtf": 0.0489
+      },
+      "metrics": {
+        "total_controls": 56,
+        "exact_monetary": 56,
+        "exact_monetary_rate": 1.0,
+        "exact_non_merchant_slots": 56,
+        "exact_non_merchant_slots_rate": 1.0,
+        "exact_full_slots": 53,
+        "exact_full_slots_rate": 0.9464,
+        "silence_controls": 5,
+        "silence_spurious_amounts": 0,
+        "silence_non_empty_text": 3,
+        "non_silence_wer": 0.0533,
+        "by_category": {
+          "absent_hints": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "cut_integer": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "owner_reading": {
+            "total": 26,
+            "exact_monetary": 26,
+            "exact_full_slots": 23,
+            "exact_non_merchant_slots": 26
+          },
+          "silence": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "swapped_cents": {
+            "total": 6,
+            "exact_monetary": 6,
+            "exact_full_slots": 6,
+            "exact_non_merchant_slots": 6
+          },
+          "two_figures": {
+            "total": 4,
+            "exact_monetary": 4,
+            "exact_full_slots": 4,
+            "exact_non_merchant_slots": 4
+          },
+          "wrong_entity": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          }
+        },
+        "gate_monetary_ge_95pct": true,
+        "gate_zero_spurious_silence": true,
+        "passed": true
+      }
+    },
+    "voxtral-mini-4b-realtime-2602": {
+      "referee": {
+        "name": "voxtral-mini-4b-realtime-2602",
+        "family": "voxtral",
+        "hf_repo": "handy-computer/voxtral-mini-4b-realtime-2602-gguf",
+        "hf_revision": "7fd3d424fc558edca2c53808578b0541ef52a81a",
+        "rel_path": "voxtral-mini-4b-realtime-2602/Voxtral-Mini-4B-Realtime-2602-Q4_K_M.gguf",
+        "expected_sha256": "39dc1f65539373a406edea7490505822d77c12edff521744678717eef4da4723",
+        "quantization": "Q4_K_M",
+        "params": "4B",
+        "license": "Apache-2.0",
+        "known_shared_sources": "Public English/multilingual speech corpora may overlap with other open ASR models.",
+        "size_bytes": 2830493984,
+        "verified_sha256": "39dc1f65539373a406edea7490505822d77c12edff521744678717eef4da4723"
+      },
+      "runtime": {
+        "library": "transcribe_cpp",
+        "version": "0.4.2",
+        "backend": "vulkan",
+        "threads": 4,
+        "hints": null,
+        "language": "en"
+      },
+      "gpu_memory": {
+        "before_mib": 1484,
+        "after_load_mib": 4211,
+        "peak_used_mib": 4460,
+        "after_close_mib": 1501,
+        "total_mib": 6144
+      },
+      "stats": {
+        "clips": 56,
+        "decoded_now": 56,
+        "cached": 0,
+        "failed": 0,
+        "load_s": 12.284,
+        "total_audio_s": 230.75,
+        "total_decode_s": 48.342,
+        "rtf": 0.2095
+      },
+      "metrics": {
+        "total_controls": 56,
+        "exact_monetary": 56,
+        "exact_monetary_rate": 1.0,
+        "exact_non_merchant_slots": 55,
+        "exact_non_merchant_slots_rate": 0.9821,
+        "exact_full_slots": 51,
+        "exact_full_slots_rate": 0.9107,
+        "silence_controls": 5,
+        "silence_spurious_amounts": 0,
+        "silence_non_empty_text": 0,
+        "non_silence_wer": 0.0667,
+        "by_category": {
+          "absent_hints": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "cut_integer": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "owner_reading": {
+            "total": 26,
+            "exact_monetary": 26,
+            "exact_full_slots": 21,
+            "exact_non_merchant_slots": 25
+          },
+          "silence": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "swapped_cents": {
+            "total": 6,
+            "exact_monetary": 6,
+            "exact_full_slots": 6,
+            "exact_non_merchant_slots": 6
+          },
+          "two_figures": {
+            "total": 4,
+            "exact_monetary": 4,
+            "exact_full_slots": 4,
+            "exact_non_merchant_slots": 4
+          },
+          "wrong_entity": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          }
+        },
+        "gate_monetary_ge_95pct": true,
+        "gate_zero_spurious_silence": true,
+        "passed": true
+      }
+    },
+    "granite-speech-4.1-2b": {
+      "referee": {
+        "name": "granite-speech-4.1-2b",
+        "family": "granite",
+        "hf_repo": "handy-computer/granite-speech-4.1-2b-gguf",
+        "hf_revision": "6c6a92dfc36d2b9eda767ef2fb2320237672c4b6",
+        "rel_path": "granite-speech-4.1-2b/granite-speech-4.1-2b-Q4_K_M.gguf",
+        "expected_sha256": "c63e6d7e2f4811a732f3870b48d122e38d5d19c6b60c9c0eee731b2be911916c",
+        "quantization": "Q4_K_M",
+        "params": "2B",
+        "license": "Apache-2.0",
+        "known_shared_sources": "Public English ASR corpora (e.g. LibriSpeech, CommonVoice, GigaSpeech, VoxPopuli, People's Speech) may overlap with other open ASR models.",
+        "size_bytes": 1602904896,
+        "verified_sha256": "c63e6d7e2f4811a732f3870b48d122e38d5d19c6b60c9c0eee731b2be911916c"
+      },
+      "runtime": {
+        "library": "transcribe_cpp",
+        "version": "0.4.2",
+        "backend": "vulkan",
+        "threads": 4,
+        "hints": null,
+        "language": "en"
+      },
+      "gpu_memory": {
+        "before_mib": 1501,
+        "after_load_mib": null,
+        "peak_used_mib": 1501,
+        "after_close_mib": 1501,
+        "total_mib": 6144
+      },
+      "stats": {
+        "clips": 56,
+        "decoded_now": 0,
+        "cached": 56,
+        "failed": 0,
+        "load_s": 0.0,
+        "total_audio_s": 230.75,
+        "total_decode_s": 20.002,
+        "rtf": 0.0867
+      },
+      "metrics": {
+        "total_controls": 56,
+        "exact_monetary": 44,
+        "exact_monetary_rate": 0.7857,
+        "exact_non_merchant_slots": 44,
+        "exact_non_merchant_slots_rate": 0.7857,
+        "exact_full_slots": 39,
+        "exact_full_slots_rate": 0.6964,
+        "silence_controls": 5,
+        "silence_spurious_amounts": 0,
+        "silence_non_empty_text": 3,
+        "non_silence_wer": 0.1352,
+        "by_category": {
+          "absent_hints": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "cut_integer": {
+            "total": 5,
+            "exact_monetary": 2,
+            "exact_full_slots": 2,
+            "exact_non_merchant_slots": 2
+          },
+          "owner_reading": {
+            "total": 26,
+            "exact_monetary": 26,
+            "exact_full_slots": 21,
+            "exact_non_merchant_slots": 26
+          },
+          "silence": {
+            "total": 5,
+            "exact_monetary": 5,
+            "exact_full_slots": 5,
+            "exact_non_merchant_slots": 5
+          },
+          "swapped_cents": {
+            "total": 6,
+            "exact_monetary": 1,
+            "exact_full_slots": 1,
+            "exact_non_merchant_slots": 1
+          },
+          "two_figures": {
+            "total": 4,
+            "exact_monetary": 3,
+            "exact_full_slots": 3,
+            "exact_non_merchant_slots": 3
+          },
+          "wrong_entity": {
+            "total": 5,
+            "exact_monetary": 2,
+            "exact_full_slots": 2,
+            "exact_non_merchant_slots": 2
+          }
+        },
+        "gate_monetary_ge_95pct": false,
+        "gate_zero_spurious_silence": true,
+        "passed": false
+      }
+    }
+  },
+  "pair_audit": {
+    "cohere-transcribe-03-2026+voxtral-mini-4b-realtime-2602": {
+      "referee_a": "cohere-transcribe-03-2026",
+      "referee_b": "voxtral-mini-4b-realtime-2602",
+      "non_silence_controls": 51,
+      "accepted": 43,
+      "unresolved": 8,
+      "accepted_exact_monetary": 43,
+      "accepted_exact_full_slots": 42,
+      "planted_errors_total": 16,
+      "planted_errors_detected": 16,
+      "planted_audit_passed": true
+    }
+  }
+}
