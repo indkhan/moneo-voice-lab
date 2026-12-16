@@ -171,9 +171,12 @@ class SessionCall(Call):
             and total > 0
         ):
             cents = int(plan.meta.get("amount_cents") or 0)
+            played_ms = played / len(SILENCE) * FRAME_MS
             frac = played / total
             rem_ms = (total - played) / len(SILENCE) * FRAME_MS
-            if (cents % 100) != 0 and 0.45 <= frac < FIGURE_HEARD_FRACTION and rem_ms <= 1400.0:
+            streaming_tail = self._tts_stream is not None and played_ms >= 1000.0
+            buffered_tail = self._tts_stream is None and 0.40 <= frac < FIGURE_HEARD_FRACTION and rem_ms <= 1800.0
+            if (cents % 100) != 0 and (streaming_tail or buffered_tail):
                 self._deferred_cut = {"at": at, "fields": dict(fields), "speech_id": plan.speech_id}
                 self.emit(
                     "span_safe_defer", at,

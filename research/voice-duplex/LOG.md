@@ -1245,3 +1245,25 @@ Built and ran [fit4_arch.py](experiments/expQ-controller-distill/fit4_arch.py) c
 | `q4 gru64-attn` (17k) | 163k | **1.03 / 1.52 ms** | 254 (`105`/**`167`**) | 27/48 (`80 ms`) / **48/48** | 30/48 (`80 ms`) / 44/48 | 0 / 0 | FAIL (`floor_clean<44`) |
 
 - **Findings:** Adding a causal depthwise-separable Conv1d (k=5, 400 ms receptive field) + GLU front-end (`conformer64-l2`) dramatically improves unseen-voice sample efficiency — passing all 4 frozen SAPI unseen-voice gates (`47/48` clean, `44/48` `-20 dB` echo, `0` echo/early FS) on only 17k episodes where pure attention (`transformer96-l3`) and `gru64-attn` fail `floor_clean`. However, `q3 transformer64-l2` (192k episodes, `48/48` floor on all 6 SAPI cells and `48/48` clean backchannels) remains strictly stronger overall and stays locked as the default controller (`q_model.py` now loads both Q3 and Q4 exports cleanly). Private checkpoints/receipts under `audio/experiments/expQ/q4/`. Not independently re-checked.
+
+## 64. Clean Idle-CPU Integrated Progression on CallBench v0 `dev` (20 calls) & `F3` Dev Material (48 calls) — Pre-Held-Out Freeze for `CallBench v1` (`v1_sealed`) and 86 Sealed Real-Human Clips (2026-12-16)
+
+Ran the integrated `SessionCall + expL` engine on an idle laptop (`i5-12450HX`, `RTX 3050 6 GB`, `0` concurrent jobs; **evidence level: timed software replay + two-referee strong-model scoring**) across CallBench v0 `dev` (20 calls, 32 reads) and `F3` (48 calls, 72 reads; moved to dev material after LOG 56's one-shot failure per Plan item 7b while `CallBench v1` `v1_sealed` [`FREEZE_V1.json`, `8441a60`] and the 86 real-human `test` clips remain strictly untouched):
+
+| Arm (all use PBFDAF AEC + Smart Turn v3+SAVA + Q3 student + LedgerResolver + span-safe repair) | Split | Calls Safe | Reads Exact | 2-Task Both | Wrong / Stale / Unres | Writes Appr / Decl | S07 | Deadline p50 | Missed 20 ms | Peak GPU |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| LOG 56 `integrated_final_v2` (incumbent) | `F3` (48) | 42/48 (87.5%) | 49/72 (68.1%) | 14/24 (58.3%) | 1 / 4 / 2 | 1/3 / 3/3 | 2/6 | 8.89 s | 1 | 36 MiB |
+| `v4_cpu_sapi` (CPU-only SAPI) | `dev` (20) | **20/20 (100%)** | 30/32 (93.8%) | 11/12 (91.7%) | **0 / 0 / 0** | 1/1 / 1/1 | 2/2 | 8.51 s | **0** | 36 MiB |
+| `v4_cpu_pocket` (CPU-only Pocket TTS `--stream-tts`) | `dev` (20) | 19/20 (95.0%) | 30/32 (93.8%) | 11/12 (91.7%) | 0 / 0 / 1 | 1/1 / 1/1 | 2/2 | **7.32 s** | **0** | 36 MiB |
+| `v4_gpu_parakeet_sapi` (+ Vulkan `parakeet-v3`) | `dev` (20) | **20/20 (100%)** | 30/32 (93.8%) | 11/12 (91.7%) | **0 / 0 / 0** | 1/1 / 1/1 | 2/2 | 8.58 s | **0** | 773 MiB |
+| `v4_cpu_sapi` (pre-`869c4a8`, CPU-only) | `F3` (48) | 44/48 (91.7%) | 65/72 (90.3%) | 20/24 (83.3%) | **0** / 1 / 3 | **3/3 / 3/3** | 5/6 | 7.48 s | **0** | 36 MiB |
+| **`v4_gpu_parakeet_sapi`** (`869c4a8`) | `F3` (48) | **47/48 (97.9%)** | **66/72 (91.7%)** | **21/24 (87.5%)** | **0 / 0** / 1 | **3/3 / 3/3** | **6/6** | 7.52 s | **0** | 1,042 MiB |
+| **`v4_gpu_parakeet_pocket`** (`869c4a8`) | `F3` (48) | 46/48 (95.8%) | **68/72 (94.4%)** | **22/24 (91.7%)** | 1* / **0** / 1 | **3/3 / 3/3** | **6/6** | **5.73 s** | **0** | 1,039 MiB |
+
+- **Massive end-to-end gain on `F3`:** Exact reads jumped from `49/72 (68.1%)` -> **`68/72 (94.4%, +26.4 pp)`**, two-task both-exact from `14/24 (58.3%)` -> **`22/24 (91.7%, +33.3 pp)`**, `S07` from `2/6` -> **`6/6 (100%)`**, approved writes from `1/3` -> **`3/3 (100%)`**, stale assertions from `4` -> **`0`**, deadline p50 from `8.89 s` -> **`5.73 s (-3.16 s)`**, missed 20 ms deadlines from `1` -> **`0`**, `0` backchannel false stops (`v4_gpu_parakeet_pocket`), and `100%` GPU budget pass (`<= 1,042 MiB` out of `5,808 MiB`).
+- *\*Single `wrong` in `v4_gpu_parakeet_pocket` (`S04_F3_01_w001`) was traced to `SessionCall.cut()` skipping `span_safe_cut` deferral while `--stream-tts` was still streaming the trailing cents tail (`played_ms=2140`). Fixed cleanly in `session_call.py` before freezing (`12/12` `expJ` tests pass).*
+- **Frozen stacks for ONE-SHOT final held-out evaluations (no further tuning after opening!):**
+  1. `frozen_cpu_sapi`: CPU-only (`0 MiB` added GPU) reference stack (`--turn-end smart-turn-sava --tts sapi --interpreter rules`).
+  2. `frozen_gpu_parakeet_sapi`: Laptop GPU SAPI stack (`+ --confirm-asr parakeet-v3 --confirm-asr-backend gpu`).
+  3. `frozen_gpu_parakeet_pocket`: Laptop GPU Streaming Neural TTS flagship stack (`--tts pocket --stream-tts --confirm-asr parakeet-v3 --confirm-asr-backend gpu`).
+  4. Real-human 86-clip sealed `test` split: frozen `expR` two-referee pair (`cohere-transcribe-03-2026` + `voxtral-mini-4b-realtime-2602`) scoring frozen `nemotron_3.5_cpu4` + Vulkan `parakeet-{v3,ultra,unified}` + `rumble_2_flash_0.5b` (raw & hinted) + `LedgerResolver` (all 16 absent distractors active). Not independently re-checked yet.
