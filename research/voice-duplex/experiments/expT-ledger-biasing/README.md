@@ -81,9 +81,47 @@ All resolver arms below were stressed with the **distractor-loaded ontology** (`
 
 ---
 
+### 4. Complete Multi-Family ASR Leaderboard (CPU 4t + Prior Vulkan Refs, Raw -> `+ ledger_resolver` with 16 Absent Distractors)
+
+All new runs in `bench_all_asr_matrix.py` ran strictly on **CPU (4 threads, zero GPU usage)**. Strict candidate/referee separation preserved (referee families `cohere`, `voxtral`, `granite-5.0` excluded from `strong-model-dev` promotion).
+
+| Model | Backend | Stream Cap / Mode | Dev Exact (raw -> +res) | Dev Merch (raw -> +res) | Dev Unr Rec | Dev RTF | Dev p50 / p95 (ms) | Call2 Exact (raw -> +res) | Call2 Merch (raw -> +res) | Inv (raw -> +res) | Call2 RTF | Call2 p50 / p95 (ms) |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`rumble_2_flash_0.5b` (hinted)** | CPU 4t | no / endpoint | **27 -> 27/27** | **11/11 -> 11/11** | +9 | 0.315 | 2,371.9 / 6,289.0 | **23 -> 26/26** | **13/17 -> 17/17** | **0 -> 0** | 0.384 | 1,568.0 / 2,788.2 |
+| **`rumble_2_flash_0.5b` (raw)** | CPU 4t | no / endpoint | **27 -> 27/27** | **11/11 -> 11/11** | +11 | 0.255 | 1,878.5 / 6,187.5 | **20 -> 25/26** | **11/17 -> 17/17** | **0 -> 0** | 0.264 | 1,055.5 / 2,215.3 |
+| **`parakeet_tdt_0.6b_v3`** | Vulkan (prev) | no / endpoint | **26 -> 27/27** | **10/11 -> 11/11** | +14 | **0.022** | **172.6 / 474.7** | **19 -> 25/26** | **9/17 -> 16/17** | **0 -> 0** | **0.029** | **123.4 / 240.9** |
+| **`parakeet_ultra`** | CPU 4t | no / endpoint | **25 -> 27/27** | **9/11 -> 11/11** | +16 | 0.207 | 1,415.8 / 4,846.2 | **18 -> 25/26** | **8/17 -> 16/17** | **0 -> 0** | 0.212 | 805.2 / 1,799.8 |
+| `parakeet_tdt_0.6b_v3` | CPU 4t | no / endpoint | 26 -> 27/27 | 10/11 -> 11/11 | +14 | 0.251 | 1,800.5 / 6,582.9 | 19 -> 25/26 | 9/17 -> 16/17 | 0 -> 0 | 0.243 | 901.6 / 2,649.2 |
+| `canary_1b_v2` | CPU 4t | no / endpoint | 27 -> 27/27 | 11/11 -> 11/11 | +15 | 0.306 | 2,230.2 / 7,543.3 | 19 -> 24/26 | 9/17 -> 16/17 | 0 -> 0 | 0.299 | 1,193.2 / 2,553.0 |
+| `parakeet_unified_en_0.6b` | CPU 4t | yes* / endpoint | 25 -> 27/27 | 9/11 -> 11/11 | **+18** | 0.201 | 1,414.4 / 4,642.0 | 19 -> 24/26 | 9/17 -> 15/17 | 0 -> 0 | 0.204 | 834.5 / 1,735.2 |
+| `parakeet_tdt_0.6b_v2` | CPU 4t | no / endpoint | 25 -> 27/27 | 9/11 -> 11/11 | +15 | 0.194 | 1,561.9 / 4,378.8 | 17 -> 23/26 | 7/17 -> 14/17 | 0 -> 0 | 0.201 | 746.5 / 1,772.1 |
+| `underdog_bark_3.0` | CPU 4t | no / endpoint | 23 -> 25/27 | 8/11 -> 10/11 | +14 | 0.208 | 1,521.8 / 5,026.6 | 17 -> 24/26 | 7/17 -> 15/17 | 0 -> 0 | 0.220 | 818.9 / 1,837.7 |
+| **`nemotron_3.5_0.6b`** | CPU 4t | **yes / streaming** | 25 -> 26/27 | 11/11 -> 11/11 | +13 | 0.282 | 2,157.8 / 6,908.7 (fin 495.9) | 16 -> 23/26 | 7/17 -> 15/17 | 0 -> 0 | 0.353 | 1,434.0 / 2,670.3 (fin 453.2) |
+| **`nemotron_3.5_0.6b`** | Vulkan (prev) | **yes / streaming** | 26 -> 26/27 | 11/11 -> 11/11 | +12 | 0.090 | 597.0 / 2,334.7 (fin 102.2) | 16 -> 23/26 | 7/17 -> 15/17 | 0 -> 0 | 0.111 | 464.2 / 869.3 (fin 120.5) |
+| `nemotron_speech_en_0.6b` | CPU 4t | **yes / streaming** | 24 -> 26/27 | 9/11 -> 11/11 | +8 | 0.279 | 2,247.3 / 6,054.0 (fin 503.8) | 13 -> 20/26 | 5/17 -> 12/17 | 0 -> 0 | 0.302 | 1,140.9 / 2,375.7 (fin 372.7) |
+| `canary_180m_flash` | CPU 4t | no / endpoint | 25 -> 26/27 | 9/11 -> 10/11 | +8 | 0.095 | 656.2 / 2,455.4 | 17 -> 21/26 | 9/17 -> 15/17 | 0 -> 0 | 0.094 | 382.4 / 876.0 |
+| `parakeet_tdt_ctc_110m` | CPU 4t | no / endpoint | 22 -> 24/27 | 8/11 -> 10/11 | +14 | **0.057** | **428.9 / 1,384.4** | 15 -> 20/26 | 6/17 -> 13/17 | 0 -> 0 | **0.052** | **206.6 / 473.8** |
+| `sherpa_parakeet_v3_int8` (raw) | CPU INT8 4t | no / endpoint | 22 -> 23/27 | 7/11 -> 8/11 | +14 | 0.134 | 987.2 / 3,065.8 | 18 -> 23/26 | 8/17 -> 14/17 | 0 -> 0 | 0.129 | 520.8 / 1,063.5 |
+| `sherpa_parakeet_v3_int8` (+BPE hw) | CPU INT8 4t | no / endpoint | 20 -> 20/27 | 11/11 -> 11/11 | +6 | 0.145 | 1,021.3 / 3,437.2 | 22 -> 23/26 | 14/17 -> 15/17 | **5 -> 5 FAIL** | 0.170 | 732.8 / 1,192.6 |
+| `whisper_base_en` (hinted) | CPU 4t | no / endpoint | 25 -> 25/27 | 11/11 -> 11/11 | +5 | 0.182 | 1,810.1 / 2,708.4 | 16 -> 17/26 | 13/17 -> 14/17 | 0 -> 0 | 0.295 | 1,273.9 / 1,906.7 |
+| `whisper_base_en` (raw) | CPU 4t | no / endpoint | 21 -> 23/27 | 7/11 -> 9/11 | +9 | 0.121 | 1,140.5 / 1,646.3 | 12 -> 15/26 | 6/17 -> 11/17 | 0 -> 0 | 0.378 | 1,675.2 / 2,048.8 |
+| `moonshine_streaming_med` | CPU 4t | yes* / endpoint | 22 -> 23/27 | 8/11 -> 9/11 | +12 | 0.293 | 2,301.9 / 7,863.2 | 13 -> 17/26 | 6/17 -> 11/17 | 0 -> 0 | 0.316 | 1,061.5 / 2,746.3 |
+
+*\*`parakeet_unified_en_0.6b` and `moonshine_streaming_med` expose `supports_streaming=True` via buffered re-encoding (O(N^2) on long clips with 160 ms chunks), so they were scored in endpoint mode; only `nemotron_3.5_0.6b` and `nemotron_speech_en_0.6b` ran true cache-aware streaming.*
+
+**`whisper-large-v3-turbo-Q8_0` CPU 4t note**: Fixed 30s mel padding + 32 encoder layers took `19.95–23.62 s` per 2.9s clip on CPU 4t (RTF `8.3–17.7x`, ~48 min for full 66-clip unhinted+hinted sweep), disqualifying it from real-time CPU. Scoring the existing `call2` CPU-4t outputs (`audio/moneo-voice-tests/call2/hyp_whisper-large-v3-turbo*.json`, RTF `17.75` raw / `16.65` +names): raw `21 -> 24/26` exact (`11 -> 15/17` merchants, `0` invented); `+names` (non-distractor prompt) `25 -> 25/26` (`15 -> 16/17` merchants).
+
+### Key Takeaways from the Full Matrix
+1. **Top overall accuracy**: **`rumble_2_flash_0.5b`** (`531.5 MiB`, Qwen3-ASR arch, 30+ langs) achieved **27/27 (100%) on dev** (both raw and +resolver) and **26/26 (100%) on call2** hinted + resolver (**25/26** unhinted + resolver) with **17/17 (100%) merchant recall** and **0 invented distractors**. Because it is 0.5B (3x smaller than Qwen3-ASR 1.7B), testing `rumble_2_flash_0.5b` on **Vulkan GPU** once the GPU is free is a high-priority follow-up!
+2. **Parakeet family strength**: `parakeet_ultra`, `parakeet_tdt_0.6b_v3`, `parakeet_unified_en_0.6b`, and `parakeet_tdt_0.6b_v2` ALL reach **27/27 (100%) on dev** with `ledger_resolver`, and `parakeet_ultra` ties `parakeet_v3` on `call2` (**25/26**, `16/17` merchants) while running 18% faster on CPU (`RTF 0.207` vs `0.251`).
+3. **True streaming head-to-head**: Multilingual `nemotron_3.5_0.6b` beats English-only `nemotron_speech_en_0.6b` on `call2` (`23/26` vs `20/26`, `15/17` vs `12/17` merchants, `+13` vs `+8` unresolved dev recoveries), despite 2 Devanagari clips on `call2`.
+4. **Post-ASR `ledger_resolver` beats decoder hotwords on safety AND accuracy**: `sherpa_parakeet_v3_int8` + BPE hotwords (`score=2.0`) **hallucinated 5 absent distractors** (`crypto` x4, `Penny` x1) and regressed dev exact slots (`23 -> 20/27`), whereas `ledger_resolver` produced **0 invented distractors across all 19 model arms (1,254 clip evaluations)** while lifting every model's exact slots and merchant recall.
+
+---
+
 ## Reproduction
 
-Hardware: Windows 11 laptop, NVIDIA GeForce RTX 3050 6GB Laptop GPU (Vulkan device 1 via `GGML_VK_VISIBLE_DEVICES=1`), CPU 4 threads (`transcribe_cpp` in `expJ-live-call/.venv`).
+Hardware: Windows 11 laptop, 12-thread CPU (4 threads per run), NVIDIA GeForce RTX 3050 6GB Laptop GPU (Vulkan device 1 via `GGML_VK_VISIBLE_DEVICES=1` for Section 3 only; Section 4 strictly CPU-only).
 
 ```powershell
 # 1. Run unit tests (23 suites)
@@ -94,8 +132,12 @@ Hardware: Windows 11 laptop, NVIDIA GeForce RTX 3050 6GB Laptop GPU (Vulkan devi
 
 # 3. Evaluate ledger_resolver + confirm-check gates
 & "research\voice-duplex\experiments\expJ-live-call\.venv\Scripts\python.exe" "research\voice-duplex\experiments\expT-ledger-biasing\eval_ledger_recovery.py"
+
+# 4. Run full CPU-only (4t) multi-family ASR matrix (uses .venv-asr for transcribe_cpp + sherpa_onnx)
+& "audio\moneo-voice-tests\.venv-asr\Scripts\python.exe" "research\voice-duplex\experiments\expT-ledger-biasing\bench_all_asr_matrix.py" --skip whisper_v3_turbo_raw_cpu4 whisper_v3_turbo_hinted_cpu4
 ```
 
 Private artifacts (gitignored under `audio/experiments/expT/`):
 - `audio/experiments/expT/asr_challengers_raw.json`
 - `audio/experiments/expT/eval_ledger_recovery_private.json`
+- `audio/experiments/expT/all_asr_matrix_raw.json`

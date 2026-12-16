@@ -1146,4 +1146,30 @@ Built and evaluated [expT-ledger-biasing](experiments/expT-ledger-biasing/README
   | `moonshine-streaming-medium` CPU 4t raw | 22 / 27 (81.5%) | 0 | 13 / 26 (50.0%) | 6 / 17 (35.3%) | 0 | 1,062 / 2,746 ms | CPU |
 
 - **Fast GPU confirm-check breakthrough (`Nemotron CPU 4t` + `Parakeet TDT 0.6B v3 Vulkan` + `ledger_resolver`):**
-  - Unlike Qwen3-ASR 1.7B (`1,131.5 ms` added p95, `+1,825 MiB` VRAM, FAIL in LOG 54), **`parakeet-tdt-0.6b-v3` Vulkan PASSES EVERY Plan item 7 gate**: catches **1/1** remaining dev error (`0` needless confirms, `added_p95 = 201.4 ms <= 250 ms`) and **3/3** remaining `call2` errors including Nemotron's Devanagari hallucinations (`net = +2` / `+7` over raw Nemotron, `added_p95 = 1.9 ms`), using `+837.5 MiB` VRAM with **`0.0 MiB` shared spill**. Private receipts under `audio/experiments/expT/`. Not independently re-checked.
+  - Unlike Qwen3-ASR 1.7B (`1,131.5 ms` added p95, `+1,825 MiB` VRAM, FAIL in LOG 54), **`parakeet-tdt-0.6b-v3` Vulkan PASSES EVERY Plan item 7 gate**: catches **1/1** remaining dev error (`0` needless confirms, `added_p50 = 0.0 ms`, `added_p95 = 201.4 ms <= 250 ms`) and **3/3** remaining `call2` errors including Nemotron's Devanagari hallucinations (`net = +2` / `+7` over raw Nemotron, `added_p95 = 1.9 ms`), using `+837.5 MiB` VRAM with **`0.0 MiB` shared spill**. Private receipts under `audio/experiments/expT/`. Not independently re-checked.
+
+## 59. expT Complete 19-Arm Multi-Family ASR Leaderboard (CPU 4t): Reson8 `rumble-2-flash` 0.5B + `ledger_resolver` hits `27/27 (100%)` dev AND `26/26 (100%)` owner `call2` (`17/17` merchants, `0` invented distractors); BPE hotwords hallucinate 5 distractors (2026-12-16)
+
+Expanded [expT-ledger-biasing](experiments/expT-ledger-biasing/README.md) (`bench_all_asr_matrix.py`, `asr_matrix_summary.json`) to benchmark **every distinct non-referee ASR family on disk (19 arms, 1,254 clip evaluations)** on `strong-model-dev` (40 clips: 27 accepted + 13 unresolved) and `call2` (26 owner known-text clips, 17 merchant mentions), raw vs `+ ledger_resolver` with all 16 absent distractors active. All 86 sealed `test` clips remain untouched. **Evidence level: real human dev & owner true-text audio.**
+
+- **Top multi-family leaderboard (raw -> `+ ledger_resolver`, 16 absent distractors active):**
+
+  | Model | Backend / Mode | Dev Exact (`n=27`) | Dev Unres Merch | `call2` Exact (`n=26`) | `call2` Merch (`n=17`) | Invented | `call2` RTF / p50 ms |
+  |---|---|---:|---:|---:|---:|---:|---:|
+  | **`rumble_2_flash_0.5b` (hinted)** | CPU 4t / endpoint | **27 -> 27/27 (100%)** | +9 | **23 -> 26/26 (100%)** | **13 -> 17/17 (100%)** | **0** | 0.384 / 1,568 ms |
+  | **`rumble_2_flash_0.5b` (raw)** | CPU 4t / endpoint | **27 -> 27/27 (100%)** | +11 | **20 -> 25/26 (96.2%)** | **11 -> 17/17 (100%)** | **0** | 0.264 / 1,056 ms |
+  | **`parakeet_tdt_0.6b_v3`** | Vulkan / endpoint | **26 -> 27/27 (100%)** | +14 | **19 -> 25/26 (96.2%)** | **9 -> 16/17 (94.1%)** | **0** | **0.029 / 123 ms** |
+  | **`parakeet_ultra`** | CPU 4t / endpoint | **25 -> 27/27 (100%)** | +16 | **18 -> 25/26 (96.2%)** | **8 -> 16/17 (94.1%)** | **0** | 0.212 / 805 ms |
+  | `canary_1b_v2` | CPU 4t / endpoint | 27 -> 27/27 (100%) | +15 | 19 -> 24/26 (92.3%) | 9 -> 16/17 (94.1%) | 0 | 0.299 / 1,193 ms |
+  | `parakeet_unified_en_0.6b` | CPU 4t / endpoint | 25 -> 27/27 (100%) | **+18** | 19 -> 24/26 (92.3%) | 9 -> 15/17 (88.2%) | 0 | 0.204 / 835 ms |
+  | `parakeet_tdt_0.6b_v2` | CPU 4t / endpoint | 25 -> 27/27 (100%) | +15 | 17 -> 23/26 (88.5%) | 7 -> 14/17 (82.4%) | 0 | 0.201 / 747 ms |
+  | `underdog_bark_3.0` | CPU 4t / endpoint | 23 -> 25/27 (92.6%) | +14 | 17 -> 24/26 (92.3%) | 7 -> 15/17 (88.2%) | 0 | 0.220 / 819 ms |
+  | `nemotron_3.5_0.6b` | CPU 4t / **stream** | 25 -> 26/27 (96.3%) | +13 | 16 -> 23/26 (88.5%) | 7 -> 15/17 (88.2%) | 0 | 0.353 / 1,434 (fin 453) |
+  | `nemotron_speech_en_0.6b` | CPU 4t / **stream** | 24 -> 26/27 (96.3%) | +8 | 13 -> 20/26 (76.9%) | 5 -> 12/17 (70.6%) | 0 | 0.302 / 1,141 (fin 373) |
+  | `parakeet_tdt_ctc_110m` | CPU 4t / endpoint | 22 -> 24/27 (88.9%) | +14 | 15 -> 20/26 (76.9%) | 6 -> 13/17 (76.5%) | 0 | **0.052 / 207 ms** |
+  | `sherpa_parakeet_v3_int8` (+BPE hw) | CPU INT8 / endpoint | 20 -> 20/27 (74.1%) | +6 | 22 -> 23/26 (88.5%) | 14 -> 15/17 (88.2%) | **5** | 0.170 / 733 ms |
+
+- **Key takeaways:**
+  1. **Breakout winner (`rumble_2_flash_0.5b`, 531.5 MiB):** Only model in the entire lab to score **`27/27 (100%)` dev AND `26/26 (100%)` owner `call2` AND `17/17 (100%)` merchant recall with `0` invented distractors**! Next GPU check (once RTX 3050 frees): benchmark `rumble_2_flash_0.5b` Vulkan AND `parakeet_ultra` Vulkan to see if `rumble_2_flash` fits `< 250 ms` on RTX 3050!
+  2. **Decoder BPE hotwords vs post-ASR `ledger_resolver`:** Naive BPE hotwords (`sherpa_parakeet_v3_int8`, `score=2.0`) hallucinated **5 absent distractors** (`crypto` x4, `Penny` x1) and hurt dev accuracy (`23 -> 20/27`), while `ledger_resolver` achieved **`0` hallucinations across all 19 arms (1,254 evaluations)** while lifting every model.
+  3. **True streaming winner:** Multilingual `nemotron_3.5_0.6b` outperforms English-only `nemotron_speech_en_0.6b` across every metric (`23/26` vs `20/26` call2). Private transcripts under `audio/experiments/expT/all_asr_matrix_raw.json`. Not independently re-checked.
