@@ -69,6 +69,42 @@ class NemotronRecognizer:
         return transcript, round(compute * 1_000, 1)
 
 
+class EndpointASRRecognizer:
+    """Backend-agnostic endpoint GGUF recognizer (`transcribe_cpp`: Parakeet v3/Ultra, Canary, etc.)."""
+
+    def __init__(self, path, *, backend="gpu", n_threads=4, language=None):
+        import os
+        try:
+            import transcribe_cpp as tc
+        except ImportError as error:
+            raise RuntimeError("Install transcribe_cpp to use EndpointASRRecognizer.") from error
+        if not Path(path).is_file():
+            raise RuntimeError(f"ASR GGUF missing at {path}")
+        # Select discrete NVIDIA RTX 3050 Vulkan device (device 1 when Intel UHD is 0) if unset
+        if backend in ("gpu", "vulkan") and not os.environ.get("GGML_VK_VISIBLE_DEVICES"):
+            os.environ["GGML_VK_VISIBLE_DEVICES"] = "1"
+        self.runtime = tc
+        self.path = str(path)
+        self.backend = backend
+        self.n_threads = int(n_threads)
+        self.language = language
+        self.model = tc.Model(str(path), backend=backend)
+
+    def close(self):
+        self.model.close()
+
+    def __call__(self, pcm: bytes) -> str:
+        if not pcm:
+            return ""
+        samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
+        with self.model.session(n_threads=self.n_threads) as session:
+            try:
+                res = session.transcribe(samples, language=self.language)
+            except self.runtime.UnsupportedRequest:
+                res = session.transcribe(samples)
+        return (res.text if hasattr(res, "text") else str(res)).strip()
+
+
 def speak(text, voice_name="Microsoft Zira Desktop"):
     import pythoncom
     from win32com.client import Dispatch

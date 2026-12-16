@@ -121,6 +121,7 @@ class Call:
         self.stream_queue = None
         self.stream_job = None
         self.stream_sent = 0
+        self.last_turn_audio: dict[int, bytes] = {}
         self.live_partial = ""
         self.overlong = False
         self.streak = 0
@@ -234,8 +235,12 @@ class Call:
             if ended:
                 trim = max(0, self.quiet - RETAIN_QUIET_FRAMES)
                 stop = max(1, len(self.utterance) - trim)
+                audio = b"".join(self.utterance[:stop])
+                self.last_turn_audio[self.turn] = audio
+                if len(self.last_turn_audio) > 8:
+                    oldest = min(self.last_turn_audio)
+                    del self.last_turn_audio[oldest]
                 if self.stream_queue is None:
-                    audio = b"".join(self.utterance[:stop])
                     cancelled = Event()
                     self.pending = (cancelled, self.worker.submit(self.make_reply, audio, cancelled))
                 else:

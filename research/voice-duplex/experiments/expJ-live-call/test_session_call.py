@@ -201,6 +201,85 @@ class SessionCallTests(unittest.TestCase):
         got2 = [c for _, c, _ in heard(ev2) if c is not None]
         self.assertEqual(got2, [4_125])
 
+    def test_selective_confirm_asr_rescue_and_write_check(self):
+        # 1. Primary ASR misses/garbles turn ("Firmed") -> secondary confirm_recognize rescues it!
+        ledger = SyntheticLedger.default()
+        session = make_session(delays={"checking": 50}, ledger=ledger)
+        primary_calls = iter(["Firmed"])
+        secondary_calls = iter(["What is my checking balance?"])
+        call = SessionCall(
+            recognize=lambda pcm: next(primary_calls),
+            synthesize=lambda text: SILENCE * 5,
+            session=session,
+            end_frames=4,
+            confirm_recognize=lambda pcm: next(secondary_calls),
+        )
+        call.worker = ImmediateWorker()
+        call.interpret_worker = ImmediateWorker()
+        call.voice = ImmediateWorker()
+        for i in range(60):
+            call.step(VOICE if i < 10 else SILENCE, i * 0.02)
+        ev = call.drain_events()
+        call.close()
+        self.assertEqual([c for _, c, _ in heard(ev) if c is not None], [124_560])
+        rescued = [e for e in ev if e["event"] == "interpreted" and (e.get("confirm_asr") or {}).get("mode") == "rescue"]
+        self.assertEqual(len(rescued), 1)
+
+        # 2. Primary ASR hears "Transfer fifty euros" while secondary hears "Transfer fifteen euros" -> safe confirm!
+        ledger2 = SyntheticLedger.default()
+        session2 = make_session(delays={"transfer": 50}, ledger=ledger2)
+        p2 = iter(["Transfer fifty euros from checking to savings."])
+        s2 = iter(["Transfer fifteen euros from checking to savings."])
+        call2 = SessionCall(
+            recognize=lambda pcm: next(p2),
+            synthesize=lambda text: SILENCE * 5,
+            session=session2,
+            end_frames=4,
+            confirm_recognize=lambda pcm: next(s2),
+        )
+        call2.worker = ImmediateWorker()
+        call2.interpret_worker = ImmediateWorker()
+        call2.voice = ImmediateWorker()
+        for i in range(60):
+            call2.step(VOICE if i < 10 else SILENCE, i * 0.02)
+        ev2 = call2.drain_events()
+        call2.close()
+        self.assertIsNone(session2.pending_approval)
+        mismatched = [e for e in ev2 if e["event"] == "interpreted" and (e.get("confirm_asr") or {}).get("mode") == "write_mismatch"]
+        self.assertEqual(len(mismatched), 1)
+
+    def test_streaming_tts_playback_and_barge_in_cancel(self):
+        ledger = SyntheticLedger.default()
+        session = make_session(delays={"checking": 40}, ledger=ledger)
+        primary = iter(["What is my checking balance?"])
+        chunks_yielded = []
+
+        def fake_stream(text):
+            for idx in range(5):
+                chunks_yielded.append(idx)
+                yield VOICE * 2
+
+        call = SessionCall(
+            recognize=lambda pcm: next(primary),
+            synthesize=lambda text: VOICE * 10,
+            stream_synthesize=fake_stream,
+            session=session,
+            end_frames=4,
+        )
+        call.worker = ImmediateWorker()
+        call.interpret_worker = ImmediateWorker()
+        call.voice = ImmediateWorker()
+        played_frames = 0
+        for i in range(80):
+            out, _ = call.step(VOICE if i < 10 else SILENCE, i * 0.02)
+            if out != SILENCE:
+                played_frames += 1
+        ev = call.drain_events()
+        call.close()
+        self.assertEqual(len(chunks_yielded), 5)
+        self.assertGreaterEqual(played_frames, 10)
+        self.assertEqual([c for _, c, _ in heard(ev) if c is not None], [124_560])
+
 
 class CallBenchAdapterAndBudgetTests(unittest.TestCase):
     def test_arm_conforms_to_callbench_protocol_and_runs_call(self):

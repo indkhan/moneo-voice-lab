@@ -17,6 +17,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sys
+import threading
 from time import perf_counter
 
 import numpy as np
@@ -25,7 +26,7 @@ from aec import NLMSAcousticEchoCanceller
 from call import END_FRAMES, FRAME_MS, SILENCE, Call
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expL-session-engine"))
-from interpreter import LMInterpreter, LegacyRegexInterpreter, RulesInterpreter, apply  # noqa: E402
+from interpreter import LMInterpreter, LegacyRegexInterpreter, RulesInterpreter, amounts, apply  # noqa: E402
 from ledger_backend import LedgerBackend, SyntheticLedger  # noqa: E402
 from live_session import LiveSession, SessionPolicy  # noqa: E402
 
@@ -87,6 +88,8 @@ class SessionCall(Call):
         turn_end_fn=None,
         span_safe_cut: bool = True,
         use_aec: bool = True,
+        confirm_recognize=None,
+        stream_synthesize=None,
     ):
         aec = NLMSAcousticEchoCanceller() if use_aec else None
         super().__init__(
@@ -102,9 +105,12 @@ class SessionCall(Call):
             aec=aec,
         )
         self.span_safe_cut = bool(span_safe_cut)
+        self.confirm_recognize = confirm_recognize
+        self.stream_synthesize = stream_synthesize
         self._deferred_cut: dict | None = None
         self._last_fragment: tuple[str, float, dict] | None = None
         self._last_out_frame: bytes = SILENCE
+        self._tts_stream: dict | None = None  # active incremental TTS stream state
         self.interpreter = interpreter or RulesInterpreter()
         self.session = session or make_session(phrasing=phrasing, emit=self._session_event)
         if session is not None and session._emit_event is None:
@@ -167,6 +173,7 @@ class SessionCall(Call):
                 return
 
         self._deferred_cut = None
+        self._cancel_active_tts_stream()
         self.emit("barge_in", at, played_ms=played // len(SILENCE) * FRAME_MS, **fields)
         self.playback = b""
         self.offset = 0
@@ -193,22 +200,69 @@ class SessionCall(Call):
             return True
         return False
 
-    def _run_interpret(self, transcript: str, context: dict, prev_fragment: tuple[str, float, dict] | None = None):
+    def _cancel_active_tts_stream(self) -> None:
+        if self._tts_stream is not None:
+            self._tts_stream["cancel"].set()
+            self._tts_stream = None
+
+    def _run_interpret(self, transcript: str, context: dict, prev_fragment: tuple[str, float, dict] | None = None, turn_pcm: bytes | None = None):
         start = perf_counter()
-        action = self.interpreter.interpret(transcript, context)
+        confirm_used = None
+        action = self.interpreter.interpret(transcript, context) if transcript else {"kind": "abstain", "reason": "no_transcript"}
         stitched_from = None
+
+        # Selective secondary ASR rescue/confirm-check (e.g. Parakeet TDT v3 Vulkan, ~120 ms):
+        # 1) Rescue empty/garbled/abstained turns (e.g. "Firmed", "no_transcript", "Actually look at instead.")
+        # 2) Cross-verify high-stakes financial write amounts so misheard digits trigger safe confirmation.
+        if self.confirm_recognize is not None and turn_pcm:
+            needs_rescue = action.get("kind") == "abstain" and action.get("reason") in (
+                "no_transcript", "not_understood", "unknown_category", "mixed_read_write",
+                "transfer_destination_unclear", "transfer_source_unclear",
+            )
+            has_write = action.get("kind") == "write_request" or (
+                action.get("kind") == "compound"
+                and any(s.get("kind") == "write_request" for s in (action.get("actions") or ()))
+            )
+            if needs_rescue:
+                t_c = perf_counter()
+                alt_tx = (self.confirm_recognize(turn_pcm) or "").strip()
+                c_ms = round((perf_counter() - t_c) * 1_000, 1)
+                if alt_tx and alt_tx.lower() != (transcript or "").lower():
+                    alt_act = self.interpreter.interpret(alt_tx, context)
+                    if alt_act.get("kind") != "abstain":
+                        action = alt_act
+                        transcript = alt_tx
+                        confirm_used = {"mode": "rescue", "ms": c_ms, "transcript": alt_tx}
+            elif has_write:
+                t_c = perf_counter()
+                alt_tx = (self.confirm_recognize(turn_pcm) or "").strip()
+                c_ms = round((perf_counter() - t_c) * 1_000, 1)
+                if alt_tx:
+                    m1 = amounts(transcript)
+                    m2 = amounts(alt_tx)
+                    if m1 and m2 and m1[0][0] != m2[0][0]:
+                        # Disagreement on monetary amount -> never silently overwrite; ask explicit confirmation!
+                        action = {
+                            "kind": "abstain",
+                            "reason": "confirm_asr_amount_mismatch",
+                            "speech": "Sorry, I heard two different amounts. Could you repeat the exact amount?",
+                        }
+                        confirm_used = {"mode": "write_mismatch", "ms": c_ms, "alt_transcript": alt_tx}
+                    else:
+                        confirm_used = {"mode": "write_verified", "ms": c_ms}
+
         if prev_fragment is not None:
             prev_text, _prev_at, _prev_act = prev_fragment
             # If the follow-up alone failed/abstained (e.g. caller paused mid-clause: "What is my" ...
             # "checking balance?" or "How much did I spend on" ... "transport in October?"), stitch
             # with the immediately preceding incomplete fragment and re-interpret cleanly.
-            if action.get("kind") in ("abstain", "backchannel"):
+            if action.get("kind") in ("abstain", "backchannel") and transcript:
                 combined = f"{prev_text.rstrip('.?!, ')} {transcript.lstrip()}".strip()
                 alt = self.interpreter.interpret(combined, context)
                 if alt.get("kind") not in ("abstain", "backchannel", "clarify"):
                     action = alt
                     stitched_from = combined
-        return action, round((perf_counter() - start) * 1_000, 1), stitched_from
+        return action, round((perf_counter() - start) * 1_000, 1), stitched_from, transcript, confirm_used
 
     def _collect_recognitions(self, at: float):
         if self.pending is not None:
@@ -222,7 +276,10 @@ class SessionCall(Call):
                 self.emit("recognition_error", at, detail=str(error))
                 continue
             if result is None:
-                self.emit("no_transcript", at)
+                if self.confirm_recognize is not None and self.last_turn_audio.get(turn):
+                    self.pending_transcripts.append((turn, Transcript("", 0.0)))
+                else:
+                    self.emit("no_transcript", at)
                 continue
             self.pending_transcripts.append((turn, result))
 
@@ -234,10 +291,13 @@ class SessionCall(Call):
                 turn, result, future = self.interpret_job
                 self.interpret_job = None
                 try:
-                    action, interpret_ms, stitched_from = future.result()
+                    action, interpret_ms, stitched_from, final_tx, confirm_used = future.result()
                 except Exception as error:
                     self.emit("interpret_error", at, detail=str(error))
                 else:
+                    if not final_tx and action.get("reason") == "no_transcript":
+                        self.emit("no_transcript", at)
+                        continue
                     if stitched_from is not None:
                         # Clear stale slot clarification or abstain prompt queued from the early fragment
                         self.session.pending_clarification = None
@@ -246,17 +306,19 @@ class SessionCall(Call):
                         ]
                         self._last_fragment = None
                     elif self._is_incomplete_fragment(action):
-                        self._last_fragment = (result.transcript, at, action)
+                        self._last_fragment = (final_tx, at, action)
                     else:
                         self._last_fragment = None
                     apply(self.session, action, at, turn)
                     ev_fields = dict(
-                        transcript=result.transcript, stt_ms=result.stt_ms,
+                        transcript=final_tx, stt_ms=result.stt_ms,
                         interpret_ms=interpret_ms, action=action,
                         interpreter=self.interpreter.name,
                     )
                     if stitched_from is not None:
                         ev_fields["stitched_transcript"] = stitched_from
+                    if confirm_used is not None:
+                        ev_fields["confirm_asr"] = confirm_used
                     self.emit("interpreted", at, **ev_fields)
             if self.interpret_job is None and self.pending_transcripts:
                 turn, result = self.pending_transcripts.popleft()
@@ -264,7 +326,8 @@ class SessionCall(Call):
                 frag = None
                 if self._last_fragment is not None and (at - self._last_fragment[1]) <= 3.0:
                     frag = self._last_fragment
-                fut = self.interpret_worker.submit(self._run_interpret, result.transcript, ctx, frag)
+                turn_pcm = self.last_turn_audio.get(turn)
+                fut = self.interpret_worker.submit(self._run_interpret, result.transcript, ctx, frag, turn_pcm)
                 self.interpret_job = (turn, result, fut)
                 if fut.done():
                     continue
@@ -334,9 +397,10 @@ class SessionCall(Call):
         self.session.tick(at)
 
         # Fence while playing: a reply whose task was revised or whose ledger moved stops at once.
-        if self.speaking is not None and self.playback and not self.session.is_speech_valid(self.speaking):
+        if self.speaking is not None and (self.playback or self._tts_stream is not None) and not self.session.is_speech_valid(self.speaking):
             plan = self.speaking
             self._deferred_cut = None
+            self._cancel_active_tts_stream()
             self.emit("fenced_cut", at, speech_id=plan.speech_id, task_id=plan.task_id, revision=plan.revision)
             self.emit(
                 "speech_cut", at,
@@ -346,15 +410,73 @@ class SessionCall(Call):
             self.session.on_speech_cut(plan, "fence", at)
             self.playback, self.offset, self.speaking, self.playing_since = b"", 0, None, None
 
+        # Pull newly synthesized chunks from active streaming TTS (non-blocking)
+        if self._tts_stream is not None:
+            st = self._tts_stream
+            with st["lock"]:
+                if st["buf"]:
+                    self.playback += bytes(st["buf"])
+                    st["buf"].clear()
+                err = st["error"]
+                done = st["done"]
+                ttfa_ms = st["ttfa_ms"]
+            if err is not None:
+                self.emit("tts_error", at, detail=str(err))
+                self._tts_stream = None
+            elif self.speaking is None and len(self.playback) >= len(SILENCE):
+                plan = st["plan"]
+                if self.session.is_speech_valid(plan):
+                    self._start_playback(plan, self.playback, at, ttfa_ms or 0.0)
+                else:
+                    self.emit("fenced_before_playback", at, speech_id=plan.speech_id, task_id=plan.task_id)
+                    self._cancel_active_tts_stream()
+                    self.playback = b""
+            if done and self._tts_stream is st:
+                self._tts_stream = None
+
         # Wait while caller audio is still finalizing in ASR or being interpreted so we never start
         # speaking an answer that the caller's just-finished utterance is about to revise or clarify.
         recognizing = bool(self.recognitions) or self.pending is not None
         interpreting = self.interpret_job is not None or bool(self.pending_transcripts)
-        idle = not self.playback and not self._caller_active() and not recognizing and not interpreting
+        idle = not self.playback and self._tts_stream is None and not self._caller_active() and not recognizing and not interpreting
         if idle and self.tts_job is None:
             plan = self.session.next_speech(at)
             if plan is not None:
-                self.tts_job = (plan, self.voice.submit(self._synthesize, plan.text))
+                if self.stream_synthesize is not None:
+                    cancel_ev = threading.Event()
+                    st = {
+                        "plan": plan,
+                        "buf": bytearray(),
+                        "lock": threading.Lock(),
+                        "done": False,
+                        "error": None,
+                        "cancel": cancel_ev,
+                        "ttfa_ms": None,
+                    }
+
+                    def _pump(text=plan.text, state=st):
+                        t_s = perf_counter()
+                        try:
+                            for chunk in self.stream_synthesize(text):
+                                if state["cancel"].is_set():
+                                    break
+                                if not chunk:
+                                    continue
+                                with state["lock"]:
+                                    if state["ttfa_ms"] is None:
+                                        state["ttfa_ms"] = round((perf_counter() - t_s) * 1_000, 1)
+                                    state["buf"].extend(chunk)
+                        except Exception as exc:
+                            with state["lock"]:
+                                state["error"] = exc
+                        finally:
+                            with state["lock"]:
+                                state["done"] = True
+
+                    self._tts_stream = st
+                    self.voice.submit(_pump)
+                else:
+                    self.tts_job = (plan, self.voice.submit(self._synthesize, plan.text))
         if idle and self.tts_job is not None and self.tts_job[1].done():
             plan, future = self.tts_job
             self.tts_job = None
@@ -368,7 +490,7 @@ class SessionCall(Call):
                 else:
                     self.emit("fenced_before_playback", at, speech_id=plan.speech_id, task_id=plan.task_id)
 
-        if not self.playback:
+        if not self.playback or self.speaking is None:
             if self.controller is not None:
                 self.controller.push(pcm, SILENCE, at)
             self._last_out_frame = SILENCE
@@ -376,7 +498,7 @@ class SessionCall(Call):
         else:
             frame = self.playback[self.offset : self.offset + len(SILENCE)]
             self.offset += len(frame)
-            if self.offset == len(self.playback):
+            if self.offset == len(self.playback) and self._tts_stream is None:
                 plan = self.speaking
                 deferred = self._deferred_cut
                 self._deferred_cut = None
