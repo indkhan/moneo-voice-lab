@@ -21,6 +21,7 @@ from time import perf_counter
 
 import numpy as np
 
+from aec import NLMSAcousticEchoCanceller
 from call import END_FRAMES, FRAME_MS, SILENCE, Call
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expL-session-engine"))
@@ -85,7 +86,9 @@ class SessionCall(Call):
         end_frames: int = END_FRAMES,
         turn_end_fn=None,
         span_safe_cut: bool = True,
+        use_aec: bool = True,
     ):
+        aec = NLMSAcousticEchoCanceller() if use_aec else None
         super().__init__(
             recognize,
             synthesize,
@@ -96,9 +99,12 @@ class SessionCall(Call):
             end_frames=end_frames,
             turn_end_fn=turn_end_fn,
             cancel_pending=False,
+            aec=aec,
         )
         self.span_safe_cut = bool(span_safe_cut)
         self._deferred_cut: dict | None = None
+        self._last_fragment: tuple[str, float, dict] | None = None
+        self._last_out_frame: bytes = SILENCE
         self.interpreter = interpreter or RulesInterpreter()
         self.session = session or make_session(phrasing=phrasing, emit=self._session_event)
         if session is not None and session._emit_event is None:
@@ -179,10 +185,30 @@ class SessionCall(Call):
     def _caller_active(self) -> bool:
         return self.utterance is not None or self.streak > 0
 
-    def _run_interpret(self, transcript: str, context: dict):
+    def _is_incomplete_fragment(self, action: dict) -> bool:
+        k = action.get("kind")
+        if k == "abstain" and action.get("reason") in ("not_understood", "unknown_category"):
+            return True
+        if k == "clarify" and action.get("clarify_kind") == "slot":
+            return True
+        return False
+
+    def _run_interpret(self, transcript: str, context: dict, prev_fragment: tuple[str, float, dict] | None = None):
         start = perf_counter()
         action = self.interpreter.interpret(transcript, context)
-        return action, round((perf_counter() - start) * 1_000, 1)
+        stitched_from = None
+        if prev_fragment is not None:
+            prev_text, _prev_at, _prev_act = prev_fragment
+            # If the follow-up alone failed/abstained (e.g. caller paused mid-clause: "What is my" ...
+            # "checking balance?" or "How much did I spend on" ... "transport in October?"), stitch
+            # with the immediately preceding incomplete fragment and re-interpret cleanly.
+            if action.get("kind") in ("abstain", "backchannel"):
+                combined = f"{prev_text.rstrip('.?!, ')} {transcript.lstrip()}".strip()
+                alt = self.interpreter.interpret(combined, context)
+                if alt.get("kind") not in ("abstain", "backchannel", "clarify"):
+                    action = alt
+                    stitched_from = combined
+        return action, round((perf_counter() - start) * 1_000, 1), stitched_from
 
     def _collect_recognitions(self, at: float):
         if self.pending is not None:
@@ -208,21 +234,37 @@ class SessionCall(Call):
                 turn, result, future = self.interpret_job
                 self.interpret_job = None
                 try:
-                    action, interpret_ms = future.result()
+                    action, interpret_ms, stitched_from = future.result()
                 except Exception as error:
                     self.emit("interpret_error", at, detail=str(error))
                 else:
+                    if stitched_from is not None:
+                        # Clear stale slot clarification or abstain prompt queued from the early fragment
+                        self.session.pending_clarification = None
+                        self.session.immediate = [
+                            p for p in self.session.immediate if p.kind not in ("abstain", "clarify")
+                        ]
+                        self._last_fragment = None
+                    elif self._is_incomplete_fragment(action):
+                        self._last_fragment = (result.transcript, at, action)
+                    else:
+                        self._last_fragment = None
                     apply(self.session, action, at, turn)
-                    self.emit(
-                        "interpreted", at,
+                    ev_fields = dict(
                         transcript=result.transcript, stt_ms=result.stt_ms,
                         interpret_ms=interpret_ms, action=action,
                         interpreter=self.interpreter.name,
                     )
+                    if stitched_from is not None:
+                        ev_fields["stitched_transcript"] = stitched_from
+                    self.emit("interpreted", at, **ev_fields)
             if self.interpret_job is None and self.pending_transcripts:
                 turn, result = self.pending_transcripts.popleft()
                 ctx = self.session.context()
-                fut = self.interpret_worker.submit(self._run_interpret, result.transcript, ctx)
+                frag = None
+                if self._last_fragment is not None and (at - self._last_fragment[1]) <= 3.0:
+                    frag = self._last_fragment
+                fut = self.interpret_worker.submit(self._run_interpret, result.transcript, ctx, frag)
                 self.interpret_job = (turn, result, fut)
                 if fut.done():
                     continue
@@ -267,10 +309,27 @@ class SessionCall(Call):
             "missed_deadlines": self.missed_deadlines,
         }
 
+    def listen_over_reply(self, pcm, at, active):
+        super().listen_over_reply(pcm, at, active)
+        # Continuation rescue: if the assistant is only speaking an abstain/slot-clarify prompt
+        # right after an incomplete fragment (e.g. premature mid-clause cut on "What is my..."),
+        # let sustained caller continuation (>= 5 voiced frames = 100 ms) barge in immediately
+        # so continuations like "checking balance?" or "in October." are never dropped as talked_through.
+        if (
+            self.utterance is None
+            and self.speaking is not None
+            and self.speaking.kind in ("abstain", "clarify")
+            and self._last_fragment is not None
+            and (at - self._last_fragment[1]) <= 2.5
+            and self.streak >= 5
+        ):
+            self._force_overlap_barge_in(at, active, reason="fragment_continuation")
+
     def step(self, pcm: bytes, at: float):
         t0 = perf_counter()
         self.now = at
-        self.listen(pcm, at)
+        clean_pcm = self.aec.process_frame(pcm, self._last_out_frame) if self.aec is not None else pcm
+        self.listen(pcm, at, clean_pcm=clean_pcm)
         self._collect_recognitions(at)
         self.session.tick(at)
 
@@ -312,6 +371,7 @@ class SessionCall(Call):
         if not self.playback:
             if self.controller is not None:
                 self.controller.push(pcm, SILENCE, at)
+            self._last_out_frame = SILENCE
             out = (SILENCE, None)
         else:
             frame = self.playback[self.offset : self.offset + len(SILENCE)]
@@ -322,8 +382,7 @@ class SessionCall(Call):
                 self._deferred_cut = None
                 self.playback, self.offset, self.playing_since, self.speaking = b"", 0, None, None
                 if self.controller is not None:
-                    self.streak = 0
-                    self.overlap_onset = None
+                    self._carry_overlap_on_output_end(at)
                 if plan is not None:
                     self.session.on_speech_complete(plan, at)
                     if deferred is not None and deferred.get("speech_id") == plan.speech_id:
@@ -335,6 +394,7 @@ class SessionCall(Call):
             frame = frame.ljust(len(SILENCE), b"\0")
             if self.controller is not None:
                 self.controller.push(pcm, frame, at)
+            self._last_out_frame = frame
             out = (frame, self.turn)
 
         dt_ms = (perf_counter() - t0) * 1_000.0

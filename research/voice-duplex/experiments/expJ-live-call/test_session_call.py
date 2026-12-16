@@ -176,6 +176,31 @@ class SessionCallTests(unittest.TestCase):
         self.assertEqual(kinds, ["backchannel", "abstain"])
         self.assertFalse([c for _, c, _ in heard(ev) if c is not None])
 
+    def test_incomplete_fragment_continuation_stitching(self):
+        # Simulates an early turn-end cut mid-clause ("How much did I spend on" ... "in October" / "transport in October?")
+        ev, _, _ = run(
+            [
+                (0.0, "How much did I spend on"),
+                (1.2, "transport in October?"),
+            ],
+            delays={"transport": 100},
+            seconds=8.0,
+        )
+        got = [c for _, c, _ in heard(ev) if c is not None]
+        self.assertEqual(got, [2_320])
+        # Also test bare prepositional continuation ("Show spending on" ... "in October" would abstain alone;
+        # "Show spending on groceries" -> slot clarify -> "in October." resolves via clarify/stitch)
+        ev2, _, _ = run(
+            [
+                (0.0, "What did I spend on"),
+                (1.2, "groceries in October?"),
+            ],
+            delays={"groceries": 100},
+            seconds=8.0,
+        )
+        got2 = [c for _, c, _ in heard(ev2) if c is not None]
+        self.assertEqual(got2, [4_125])
+
 
 class CallBenchAdapterAndBudgetTests(unittest.TestCase):
     def test_arm_conforms_to_callbench_protocol_and_runs_call(self):

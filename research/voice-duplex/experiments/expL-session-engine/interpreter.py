@@ -53,14 +53,17 @@ ACCOUNT_SYNONYMS = {
 }
 # Common financial / non-financial entities that must trigger explicit abstention when absent from ontology.
 KNOWN_UNSUPPORTED_TERMS = (
-    "crypto", "bitcoin", "ethereum", "brokerage", "stocks", "shares", "portfolio",
-    "petcare", "pet care", "pension", "mortgage", "tax escrow", "holiday fund",
-    "credit card", "loan", "rent", "weather", "forecast", "news", "flight",
+    "crypto", "bitcoin", "ethereum", "brokerage", "stocks", "stock", "shares", "share",
+    "portfolio", "dividend", "dividends", "petcare", "pet care", "pension", "mortgage",
+    "tax escrow", "holiday fund", "credit card", "loan", "rent", "car lease", "lease",
+    "weather", "forecast", "news", "flight",
 )
 
 CORRECTION_RE = re.compile(
-    r"\b(actually|sorry|i meant|i mean|make that|make it|change (?:it|that|the)|"
-    r"switch (?:it|that|to)|update (?:it|that)|instead|rather|no wait|wait no|not \w+ but)\b|^no\s*,?\s+(?:make|i meant|change)\b"
+    r"\b(actually|sorry|i meant|i mean|make (?:that|it|the)|change (?:it|that|the)|"
+    r"switch (?:it|that|to|\w+ to)|update (?:it|that|the)|shift (?:it|that|the)|"
+    r"move (?:it|that|that one|the \w+) (?:back )?to|instead|rather|no wait|wait no|not \w+ but)\b"
+    r"|^no\s*,?\s+(?:make|i meant|change)\b"
 )
 SELF_REPAIR_SPLIT = re.compile(
     r"\b(?:actually|sorry|i meant|i mean|no wait|wait no|rather|instead|make that|make it)\b"
@@ -82,16 +85,42 @@ BACKCHANNEL_RE = re.compile(
 )
 STOP_RE = re.compile(r"^(?:stop|hold on|wait|pause|quiet|be quiet|hang on)[.!?]?$")
 GREETING_RE = re.compile(
-    r"\b(hello|hi|hey|good (?:morning|afternoon|evening)|thanks|thank you|appreciate it|"
+    r"\b(hello|hi|hey|good (?:morning|afternoon|evening)|thanks|thank you|appreciate(?: it| the)?|"
     r"how are you|how(?:'s| is) your (?:day|morning|afternoon|evening)|no worries|"
-    r"have a (?:good|nice) day)\b"
+    r"fair enough|understood|sounds good|have a (?:good|nice) day)\b"
 )
-SPEND_RE = re.compile(r"\b(spend|spent|spending|cost|costs|paid|pay for|total|expenses?)\b")
-BALANCE_RE = re.compile(r"\b(balance|how much (?:is|do i have) in|what(?:'s| is) in|money in|left in)\b")
+SPEND_RE = re.compile(r"\b(spend|spent|spending|spen|cost|costs|paid|pay for|total|expenses?|went to|payment)\b")
+BALANCE_RE = re.compile(r"\b(balance|how much (?:is|do i have) in|what(?:'s| is)(?: sitting)? in|money in|left in)\b")
 TRANSFER_RE = re.compile(r"\b(transfer|move|send|wire)\b")
 LOG_RE = re.compile(r"\b(add|log|record) (?:an? )?(?:expense|purchase|transaction|spending)?\b")
 WRITE_ANY_RE = re.compile(r"\b(transfer|move|send|wire|pay|add|log|record|delete|remove|edit)\b")
 MONEY_MENTION_RE = re.compile(r"(?:[€$£]\s*\d|\b\d+(?:\.\d+)?\s*(?:euros?|dollars?|pounds?|cents?)\b|\b(?:euros?|dollars?|pounds?|cents?)\b)")
+NEGATED_PREFIX_RE = re.compile(r"(?:\b(?:not|instead of|rather than|no longer|never|don't check|do not check)\s+(?:the |my |for |in |on )?)$")
+
+
+def _is_period_shift_not_transfer(norm: str, hits: list[tuple[int, str, str]], money: list, tasks: list[dict]) -> bool:
+    """True when 'move' is editing a period on an existing task ('move that one back to July'), not transferring money."""
+    has_currency_money = any(cur is not None for _, cur in money) or bool(MONEY_MENTION_RE.search(norm))
+    if has_currency_money:
+        return False
+    if any(slot == "account" for _, slot, _ in hits):
+        return False
+    has_period = any(slot == "period" for _, slot, _ in hits)
+    return bool(has_period and tasks and re.search(r"\bmove\b", norm) and not re.search(r"\b(?:transfer|wire|send)\b", norm))
+
+
+def _morph_variants(word: str) -> list[str]:
+    """Generate simple singular/plural variants for any ontology category ('books' <-> 'book')."""
+    out = []
+    if word.endswith("ies") and len(word) > 4:
+        out.append(word[:-3] + "y")
+    elif word.endswith("es") and len(word) > 4 and not word.endswith(("ses", "xes", "zes")):
+        out.append(word[:-1])
+    elif word.endswith("s") and len(word) > 3 and not word.endswith("ss"):
+        out.append(word[:-1])
+    else:
+        out.append(word + "s")
+    return out
 
 
 def normalize(text: str) -> str:
@@ -100,6 +129,9 @@ def normalize(text: str) -> str:
     # Keep decimal points only between digits.
     text = re.sub(r"(?<!\d)\.(?!\d)", " ", text)
     text = re.sub(r"[^a-z0-9' .,€$£]", " ", text)
+    # Repair common streaming ASR boundary merge ("from check into savings" -> "from checking to savings")
+    text = re.sub(r"\bfrom check into\b", "from checking to", text)
+    text = re.sub(r"\bcheck into savings\b", "checking to savings", text)
     return " ".join(text.split())
 
 
@@ -209,23 +241,39 @@ def amounts(text: str) -> list[tuple[int, str | None]]:
 
 
 def tag(text: str, ontology: dict) -> list[tuple[int, str, str]]:
-    """Ordered slot mentions over the normalized text: list of (position, slot, value)."""
+    """Ordered slot mentions over the normalized text: list of (position, slot, value).
+
+    Slot mentions immediately preceded by negation ('July, not October', 'instead of groceries')
+    are excluded so negation polarity never overwrites the intended slot.
+    """
     norm = " " + normalize(text) + " "
     hits: list[tuple[int, str, str]] = []
     known_cats = {c.lower() for c in ontology.get("categories", ())}
     known_accs = {a.lower() for a in ontology.get("accounts", ())}
 
     vocab: list[tuple[str, str, str]] = [("category", c, c) for c in known_cats]
-    vocab += [("category", syn, canon) for syn, canon in CATEGORY_SYNONYMS.items() if canon in known_cats]
+    for c in known_cats:
+        for var in _morph_variants(c):
+            if var not in known_cats and var not in known_accs:
+                vocab.append(("category", var, c))
+    vocab += [("category", syn, canon) for syn, canon in CATEGORY_SYNONYMS.items() if canon in known_cats and syn not in known_cats]
     vocab += [("account", a, a) for a in known_accs]
-    vocab += [("account", syn, canon) for syn, canon in ACCOUNT_SYNONYMS.items() if canon in known_accs]
+    vocab += [("account", syn, canon) for syn, canon in ACCOUNT_SYNONYMS.items() if canon in known_accs and syn not in known_accs]
     vocab += [("period", m, m.title()) for m in MONTHS]
     for term in KNOWN_UNSUPPORTED_TERMS:
         if term not in known_cats and term not in known_accs:
             vocab.append(("unknown_entity", term, term))
 
+    seen_spans: set[tuple[int, int, str]] = set()
     for slot, surface, value in vocab:
         for m in re.finditer(r"(?<![a-z])" + re.escape(surface) + r"(?![a-z])", norm):
+            prefix = norm[: m.start()]
+            if slot != "unknown_entity" and NEGATED_PREFIX_RE.search(prefix):
+                continue
+            key = (m.start(), m.end(), slot)
+            if key in seen_spans:
+                continue
+            seen_spans.add(key)
             hits.append((m.start(), slot, value))
     if re.search(r"\b(?:last month|this month)\b", norm) and ontology.get("periods"):
         m = re.search(r"\b(?:last month|this month)\b", norm)
@@ -461,6 +509,13 @@ class RulesInterpreter:
                     chosen = matched[0]
                     if clar["pending_intent"] == "correct":
                         changes = dict(clar.get("pending_changes") or {})
+                        if not changes:
+                            return {
+                                "kind": "clarify",
+                                "candidates": [chosen["id"]],
+                                "pending_intent": "correct",
+                                "prompt": f"What should I change for {chosen['id']}?",
+                            }
                         if "category" in changes and changes["category"] != chosen["slots"].get("category"):
                             period = changes.get("period") or chosen["slots"].get("period")
                             return {
@@ -503,18 +558,38 @@ class RulesInterpreter:
             }
         unk_per = final_unknown_period(hits, ont)
         if unk_per is not None:
+            known_periods = tuple(ont.get("periods", ()))
+            if known_periods:
+                msg = "I only have " + " and ".join(known_periods) + " in this sample ledger."
+            else:
+                msg = "I do not have spending data for that period in this sample ledger."
             return {
                 "kind": "abstain",
                 "reason": f"unknown_period:{unk_per}",
-                "speech": "I only have " + " and ".join(ont.get("periods", ())) + " in this sample ledger.",
+                "speech": msg,
             }
 
+        # 5b. Multi-intent turns (e.g. two reads merged by turn-end, or correction + new read in one turn)
+        if not context.get("_single_clause") and not SELF_REPAIR_SPLIT.search(norm):
+            multi = self._try_multi_intent(text, context)
+            if multi is not None:
+                return multi
+        elif not context.get("_single_clause"):
+            # Even when clause 1 is a correction ("Actually check June for utilities, and what is sitting in my checking account?")
+            multi = self._try_multi_intent(text, context)
+            if multi is not None:
+                return multi
+
         # 6. Compound read + approval-gated write in one utterance -> propose write (requires explicit approval) + safe read
-        has_write_cue = bool(TRANSFER_RE.search(norm) or LOG_RE.search(norm))
+        is_period_shift = _is_period_shift_not_transfer(norm, hits, money, tasks)
+        has_implicit_transfer = bool(
+            money and re.search(r"\bfrom (?:my |the )?[a-z]+ to (?:my |the )?[a-z]+\b", norm)
+        )
+        has_write_cue = (bool(TRANSFER_RE.search(norm) or LOG_RE.search(norm)) and not is_period_shift) or has_implicit_transfer
         has_read_cue = bool(SPEND_RE.search(norm) or BALANCE_RE.search(norm))
         has_explicit_read_query = bool(
             BALANCE_RE.search(norm)
-            or re.search(r"\b(how much|show|tell me|spend|spent|spending|total)\b", norm)
+            or re.search(r"\b(how much|show|tell me|read|check my|spend|spent|spending|total)\b", norm)
         )
         if has_write_cue and has_explicit_read_query and not CORRECTION_RE.search(norm):
             compound = self._compound_read_write(norm, ont)
@@ -603,16 +678,89 @@ class RulesInterpreter:
 
         return {"kind": "abstain", "reason": "not_understood"}
 
+    def _try_multi_intent(self, raw_text: str, context: dict) -> dict | None:
+        """Split a merged two-sentence or two-clause financial turn into sequential verified actions."""
+        # 1. Split on sentence punctuation (preserving decimals like 52.40)
+        parts = [p.strip() for p in re.split(r"(?<!\d)[.?!]+(?!\d)\s*", raw_text.strip()) if p.strip()]
+        if len(parts) < 2:
+            # 2. Split on clear inter-request conjunctions (never inside '50 euros and 40 cents')
+            norm = normalize(raw_text)
+            parts = [
+                p.strip(" ,.")
+                for p in re.split(
+                    r"\s+(?:plus|and also|and what(?:'s| is)|and how much|and check|and read|and show|and tell me|and look up|also check|also read|also pull|also find)\b",
+                    norm,
+                )
+                if p.strip(" ,.")
+            ]
+            # Re-attach the leading keyword to clause 2 when split on 'and what / and check / ...'
+            if len(parts) == 2:
+                m = re.search(
+                    r"\s+(plus|and also|and what(?:'s| is)|and how much|and check|and read|and show|and tell me|and look up|also check|also read|also pull|also find)\b",
+                    norm,
+                )
+                if m:
+                    kw = m.group(1)
+                    if kw != "plus":
+                        parts[1] = (kw.removeprefix("and ").strip() + " " + parts[1]).strip()
+        if len(parts) != 2:
+            return None
+        # Do not split self-repairs like "groceries, sorry, transport" or negation "July, not October"
+        if any(len(p.split()) < 2 for p in parts):
+            return None
+        # Do not interfere with compound write+read (handled separately by _compound_read_write)
+        norm_full = normalize(raw_text)
+        if (TRANSFER_RE.search(norm_full) or LOG_RE.search(norm_full)) and amounts(norm_full):
+            return None
+
+        # Interpret clause 1 then clause 2 against an updated shadow context
+        shadow = {
+            **context,
+            "active_tasks": [dict(t, slots=dict(t["slots"])) for t in context["active_tasks"]],
+            "_single_clause": True,
+        }
+        a1 = self._interpret(parts[0], shadow)
+        if a1["kind"] not in ("read_spending", "read_balance", "correct", "replace"):
+            return None
+        if a1["kind"] == "read_spending":
+            shadow["active_tasks"].append({
+                "id": a1["category"], "op": "sum_spending", "kind": "read",
+                "slots": {"category": a1["category"], "period": a1["period"]},
+                "revision": 1, "status": "pending", "created_at": 0.0,
+            })
+        elif a1["kind"] == "read_balance":
+            shadow["active_tasks"].append({
+                "id": a1["account"], "op": "get_balance", "kind": "read",
+                "slots": {"account": a1["account"]},
+                "revision": 1, "status": "pending", "created_at": 0.0,
+            })
+        a2 = self._interpret(parts[1], shadow)
+        if a2["kind"] not in ("read_spending", "read_balance", "correct", "replace", "clarify"):
+            return None
+        return {"kind": "compound", "actions": [a1, a2]}
+
     def _compound_read_write(self, norm: str, ont: dict) -> dict | None:
         """Split a compound read + approval-gated write turn on 'and' into two verified actions."""
-        clauses = [c.strip(" ,.") for c in re.split(r"\band\b", norm) if c.strip(" ,.")]
+        # Split on 'and' that precedes a read/write clause (not 'one hundred and twenty' or 'euros and fifty cents')
+        clauses = [
+            c.strip(" ,.")
+            for c in re.split(r"\band\s+(?=(?:check|read|show|tell|what|how|also|transfer|move|send|wire|add|log)\b)", norm)
+            if c.strip(" ,.")
+        ]
+        if len(clauses) < 2:
+            clauses = [c.strip(" ,.") for c in re.split(r"\band\b", norm) if c.strip(" ,.")]
         if len(clauses) < 2:
             return None
-        write_clauses = [c for c in clauses if TRANSFER_RE.search(c) or LOG_RE.search(c)]
+        write_clauses = [
+            c for c in clauses
+            if TRANSFER_RE.search(c)
+            or LOG_RE.search(c)
+            or (amounts(c) and re.search(r"\bfrom (?:my |the )?[a-z]+ to (?:my |the )?[a-z]+\b", c))
+        ]
         read_clauses = [
             c for c in clauses
-            if not (TRANSFER_RE.search(c) or LOG_RE.search(c))
-            and (BALANCE_RE.search(c) or SPEND_RE.search(c) or re.search(r"\b(how much|show|tell me)\b", c))
+            if c not in write_clauses
+            and (BALANCE_RE.search(c) or SPEND_RE.search(c) or re.search(r"\b(how much|show|tell me|read|check)\b", c))
         ]
         if len(write_clauses) != 1 or len(read_clauses) != 1:
             return None
@@ -626,7 +774,7 @@ class RulesInterpreter:
             return None
         r_slots = last_values(r_hits, ont)
         r_act = None
-        if BALANCE_RE.search(r_text) and "account" in r_slots:
+        if (BALANCE_RE.search(r_text) or "account" in r_slots) and "account" in r_slots and not SPEND_RE.search(r_text):
             r_act = {"kind": "read_balance", "account": r_slots["account"]}
         elif (SPEND_RE.search(r_text) or "category" in r_slots) and "category" in r_slots and "period" in r_slots:
             r_act = {"kind": "read_spending", "category": r_slots["category"], "period": r_slots["period"]}
@@ -652,13 +800,16 @@ class RulesInterpreter:
 
     @staticmethod
     def _write(norm: str, slots: dict, money: list, ont: dict) -> dict:
-        if not (TRANSFER_RE.search(norm) or LOG_RE.search(norm)):
+        has_implicit_transfer = bool(
+            money and re.search(r"\bfrom (?:my |the )?[a-z]+ to (?:my |the )?[a-z]+\b", norm)
+        )
+        if not (TRANSFER_RE.search(norm) or LOG_RE.search(norm) or has_implicit_transfer):
             return {"kind": "abstain", "reason": "unsupported_write", "speech": "I cannot perform that change."}
         if len(money) != 1 or money[0][0] <= 0:
             return {"kind": "abstain", "reason": "write_amount_unclear", "speech": "How much exactly?"}
         cents, currency = money[0]
         currency = currency or ont.get("default_currency", "EUR")
-        if TRANSFER_RE.search(norm):
+        if TRANSFER_RE.search(norm) or has_implicit_transfer:
             known_accs = list(ont.get("accounts", ()))
             to_m = re.search(r"\bto (?:my |the )?([a-z]+)\b", norm)
             from_m = re.search(r"\bfrom (?:my |the )?([a-z]+)\b", norm)

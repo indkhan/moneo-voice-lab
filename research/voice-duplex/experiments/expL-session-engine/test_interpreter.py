@@ -185,6 +185,79 @@ class InterpreterTests(unittest.TestCase):
         # Historical limitation: cannot understand corrections or paraphrases
         self.assertEqual(legacy.interpret("Sorry, make that October.", make_ctx())["kind"], "abstain")
 
+    def test_f3_generalization_fixes(self):
+        rules = RulesInterpreter()
+        ont = {
+            "categories": ("clothing", "dining", "books", "pharmacy", "coffee", "insurance", "subscriptions", "utilities"),
+            "accounts": ("checking", "savings", "business"),
+            "periods": ("June", "July", "August", "September", "October"),
+            "currencies": ("EUR", "USD"),
+            "default_currency": "EUR",
+        }
+
+        def ctx_with(tasks=None, ont_override=None):
+            return {
+                "ontology": ont_override or ont,
+                "active_tasks": tasks or [],
+                "pending_clarification": None,
+                "pending_approval": None,
+            }
+
+        # 1. Negation polarity: "Make the clothing period July, not October." -> July, NOT October!
+        tasks = [{"id": "clothing", "op": "sum_spending", "kind": "read", "slots": {"category": "clothing", "period": "October"}, "revision": 1, "status": "pending", "created_at": 0.0}]
+        act = rules.interpret("Make the clothing period July, not October.", ctx_with(tasks))
+        self.assertEqual(act, {"kind": "correct", "task_id": "clothing", "changes": {"period": "July"}})
+
+        # 2. "Move that one back to July." -> ambiguous period edit (clarify), NEVER money transfer!
+        tasks2 = [
+            {"id": "subscriptions", "op": "sum_spending", "kind": "read", "slots": {"category": "subscriptions", "period": "August"}, "revision": 1, "status": "pending", "created_at": 0.0},
+            {"id": "insurance", "op": "sum_spending", "kind": "read", "slots": {"category": "insurance", "period": "August"}, "revision": 1, "status": "pending", "created_at": 1.0},
+        ]
+        act2 = rules.interpret("Move that one back to July.", ctx_with(tasks2))
+        self.assertEqual(act2["kind"], "clarify")
+        self.assertEqual(act2["pending_changes"], {"period": "July"})
+
+        # 3. Morphological singular/plural ("book" -> "books")
+        act3 = rules.interpret("Check my book spending for September.", ctx_with())
+        self.assertEqual(act3, {"kind": "read_spending", "category": "books", "period": "September"})
+
+        # 4. Multi-intent merged turns (2 reads, correction + read, read + ambiguous edit)
+        act4 = rules.interpret("I need my August insurance total plus my August coffee total whenever it is ready.", ctx_with())
+        self.assertEqual(act4["kind"], "compound")
+        self.assertEqual(
+            act4["actions"],
+            [
+                {"kind": "read_spending", "category": "insurance", "period": "August"},
+                {"kind": "read_spending", "category": "coffee", "period": "August"},
+            ],
+        )
+
+        tasks_u = [{"id": "utilities", "op": "sum_spending", "kind": "read", "slots": {"category": "utilities", "period": "August"}, "revision": 1, "status": "pending", "created_at": 0.0}]
+        act5 = rules.interpret("Actually check June for utilities, and what is sitting in my checking account?", ctx_with(tasks_u))
+        self.assertEqual(act5["kind"], "compound")
+        self.assertEqual(act5["actions"][0], {"kind": "correct", "task_id": "utilities", "changes": {"period": "June"}})
+        self.assertEqual(act5["actions"][1], {"kind": "read_balance", "account": "checking"})
+
+        # 5. Compound write+read with ASR split "from check into savings" or clipped leading verb
+        act6 = rules.interpret("Send one hundred twenty five euros and fifty cents from check into savings and read my checking balance.", ctx_with())
+        self.assertEqual(act6["kind"], "compound")
+        self.assertEqual(act6["actions"][0]["kind"], "write_request")
+        self.assertEqual(act6["actions"][0]["amount_cents"], 12550)
+        self.assertEqual(act6["actions"][0]["from_account"], "checking")
+        self.assertEqual(act6["actions"][0]["to_account"], "savings")
+        self.assertEqual(act6["actions"][1], {"kind": "read_balance", "account": "checking"})
+
+        act7 = rules.interpret("Seventy five euros from checking to savings and check my savings balance.", ctx_with())
+        self.assertEqual(act7["kind"], "compound")
+        self.assertEqual(act7["actions"][0]["amount_cents"], 7500)
+        self.assertEqual(act7["actions"][1], {"kind": "read_balance", "account": "savings"})
+
+        # 6. Empty-period ledger unsupported check (no double-space "I only have  in this sample ledger.")
+        bal_only_ont = {"categories": (), "accounts": ("business",), "periods": (), "currencies": ("USD",), "default_currency": "USD"}
+        act8 = rules.interpret("How much did I earn from stock since September?", ctx_with(ont_override=bal_only_ont))
+        self.assertEqual(act8["kind"], "abstain")
+        self.assertNotIn("  ", act8.get("speech", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

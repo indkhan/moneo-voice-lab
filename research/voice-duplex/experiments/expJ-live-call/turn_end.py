@@ -37,7 +37,12 @@ HARD_INCOMPLETE_WORDS = frozenset({
 })
 
 
+SAVA_LOCAL_WEIGHTS = REPO / "audio" / "experiments" / "expM" / "hf" / "inworld_sava" / "sava.safetensors"
+
+
 def _find_sava_weights() -> Path | None:
+    if SAVA_LOCAL_WEIGHTS.is_file():
+        return SAVA_LOCAL_WEIGHTS
     if SAVA_SNAPSHOT_ROOT.is_dir():
         for p in sorted(SAVA_SNAPSHOT_ROOT.glob("*/sava.safetensors")):
             if p.is_file():

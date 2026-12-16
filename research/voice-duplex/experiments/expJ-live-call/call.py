@@ -20,8 +20,8 @@ END_FRAMES = 18
 MAX_FRAMES = 8_000 // FRAME_MS
 STREAM_FRAMES = 160 // FRAME_MS
 RETAIN_QUIET_FRAMES = 4
-OVERLAP_ROLL_FRAMES = 40  # 800 ms of microphone kept while a reply plays, so a STOP can start the turn at onset
-LEAD_FRAMES = 6  # frames kept before the voiced onset when a controller STOP starts a turn
+OVERLAP_ROLL_FRAMES = 100  # 2000 ms of microphone kept while a reply plays, so a STOP or output_end keeps the full onset
+LEAD_FRAMES = 8  # frames kept before the voiced onset when a controller STOP or output_end starts a turn
 
 TRANSACTIONS = (
     ("November", "groceries", 2_310),
@@ -100,7 +100,7 @@ class Call:
     """Own audio state on the frame thread. One worker owns recognition and synthesis."""
 
     def __init__(self, recognize, synthesize, threshold=0.009, phrasing="context-first", *, stream_recognize=None,
-                 controller=None, end_frames=END_FRAMES, turn_end_fn=None, cancel_pending=True):
+                 controller=None, end_frames=END_FRAMES, turn_end_fn=None, cancel_pending=True, aec=None):
         self.phrasing = phrasing
         self.recognize = recognize
         self.synthesize = synthesize
@@ -108,13 +108,14 @@ class Call:
         self.end_frames = end_frames
         self.turn_end_fn = turn_end_fn
         self.cancel_pending = cancel_pending
+        self.aec = aec
         self.worker = ThreadPoolExecutor(max_workers=1)
         self.events = SimpleQueue()
         self.turn = 0
         self.pending = None
         self.playback = b""
         self.offset = 0
-        self.pre_roll = deque(maxlen=6)
+        self.pre_roll = deque(maxlen=14)
         self.utterance = None
         self.stream_recognize = stream_recognize
         self.stream_queue = None
@@ -201,8 +202,9 @@ class Call:
         self.finish_stream()
         future.cancel()
 
-    def listen(self, pcm, at):
-        active = voiced(pcm, self.threshold)
+    def listen(self, pcm, at, clean_pcm=None):
+        asr_pcm = clean_pcm if clean_pcm is not None else pcm
+        active = voiced(asr_pcm, self.threshold)
         if active:
             self.last_voice = at
             self.quiet = 0
@@ -215,13 +217,13 @@ class Call:
             return
 
         if self.controller is not None and self.playback and self.utterance is None:
-            self.listen_over_reply(pcm, at, active)
+            self.listen_over_reply(asr_pcm, at, active)
             return
 
         if self.utterance is not None:
-            self.utterance.append(pcm)
+            self.utterance.append(asr_pcm)
             if self.turn_end_fn is not None and hasattr(self.turn_end_fn, "push"):
-                self.turn_end_fn.push(pcm)
+                self.turn_end_fn.push(asr_pcm)
             if self.turn_end_fn is not None:
                 try:
                     ended = bool(self.turn_end_fn(self.utterance, self.quiet, at, partial_text=self.live_partial))
@@ -252,7 +254,7 @@ class Call:
                 self.feed_stream(stop)
             return
 
-        self.pre_roll.append(pcm)
+        self.pre_roll.append(asr_pcm)
         if not active:
             self.streak = 0
             return
@@ -300,6 +302,34 @@ class Call:
             self.stream_job = (cancelled, future)
             self.stream_sent = 0
 
+    def _force_overlap_barge_in(self, at, active, *, reason="controller"):
+        onset = self.overlap_onset if self.overlap_onset is not None else self.onset
+        first = (onset if onset is not None and onset >= at - 1.9 else at - 0.16) - LEAD_FRAMES * FRAME_MS / 1_000
+        frames = [p for t, p in self.overlap_roll if t >= first]
+        self.cut(at, onset_at=onset, decided_at=at, p_stop=round(self.controller.p_stop, 3) if self.controller else 1.0, reason=reason)
+        self.onset = onset
+        self.start_turn(at, frames)
+        self.quiet = 0 if active else self.quiet
+
+    def _carry_overlap_on_output_end(self, at):
+        """Preserve any caller speech that began while the assistant was finishing playback."""
+        if self.utterance is not None:
+            return
+        if self.overlap_onset is not None and self.overlap_roll:
+            first = max(at - 1.9, self.overlap_onset - LEAD_FRAMES * FRAME_MS / 1_000)
+            frames = [p for t, p in self.overlap_roll if t >= first]
+            if frames:
+                onset = self.overlap_onset
+                self.onset = onset
+                self.start_turn(at, frames)
+                return
+        if self.overlap_roll:
+            for _, p in list(self.overlap_roll)[-self.pre_roll.maxlen :]:
+                self.pre_roll.append(p)
+            self.overlap_roll.clear()
+        self.streak = 0
+        self.overlap_onset = None
+
     def listen_over_reply(self, pcm, at, active):
         """A reply is playing: energy marks overlap, the controller decides whether it is a floor-take."""
         self.overlap_roll.append((at, pcm))
@@ -316,7 +346,7 @@ class Call:
         if stop_at is not None:
             onset = self.overlap_onset if self.overlap_onset is not None else self.onset
             # Start the turn just before the voiced onset; without one, from the controller's 80 ms frame.
-            first = (onset if onset is not None and onset >= at - 0.8 else stop_at - 0.08) - LEAD_FRAMES * FRAME_MS / 1_000
+            first = (onset if onset is not None and onset >= at - 1.9 else stop_at - 0.08) - LEAD_FRAMES * FRAME_MS / 1_000
             frames = [p for t, p in self.overlap_roll if t >= first]
             self.cut(at, onset_at=onset, decided_at=stop_at, p_stop=round(self.controller.p_stop, 3))
             self.onset = onset
@@ -364,9 +394,8 @@ class Call:
             self.playback = b""
             self.offset = 0
             self.playing_since = None
-            if self.controller is not None:  # overlap energy during the reply does not carry into the next turn
-                self.streak = 0
-                self.overlap_onset = None
+            if self.controller is not None:  # preserve any caller speech started before output_end
+                self._carry_overlap_on_output_end(at)
             self.emit("output_end", at)
         frame = frame.ljust(len(SILENCE), b"\0")
         if self.controller is not None:
