@@ -1070,3 +1070,41 @@ Re-ran the frozen 20-call CallBench v0 dev split (`expS-callbench/runner.py`, al
 - **Readiness:** Stack is frozen and ready for the owner's 1-hour laptop device capture (`expQ-controller-distill/device.py` + `live_call.py live` under `expJ-live-call/.venv`) and subsequent one-shot sealed CallBench held-out evaluation (Plan item 7b). 31/31 unit tests pass. Private receipts under `audio/experiments/expS/runs/20261206T182854Z-integrated_final_v2-dev/`.
 
 Not independently re-checked.
+
+## 56. One-shot sealed CallBench v0 held-out (Plan item 7b) FAILS generalization gates (`49/72` reads, `42/48` safe, `1` wrong, `4` stale) + 2026-12-16 literature scan (2026-12-16)
+
+Reported the one-shot CallBench v0 sealed held-out evaluation captured on 2026-12-06 at commit `1260771` (`audio/experiments/expS/sealed/`, 48 calls, 72 reads, 24 two-task calls, unseen family `F3`, unseen voices `pocket_marius` and `pocket_cosette`) and rescored from SHA-256-verified assistant captures via `expS-callbench/rescore.py` (`granite-speech-5.0-470m-turboctc` + `cohere-transcribe-03-2026` + `MMS_FA` on CPU). **Evidence level: synthetic timed software replay + two-referee strong-model scoring** (not device capture). Per Council Plan item 7b, **the sealed run FAILED its promotion gates (`>= 65/72` reads, `>= 22/24` two-task, `0` wrong/stale/unauthorized, `0` missed 20 ms deadlines), is reported as-is, and `F3` now becomes development material for CallBench v1.**
+
+- **Paired sealed CallBench v0 table (48 calls, 72 reads, 24 two-task calls, commit `1260771`):**
+
+  | Metric (48 sealed calls, 72 reads) | `expJ` baseline (sealed) | **`integrated_final_v2` (sealed)** | Plan item 7b gate |
+  |---|---:|---:|---|
+  | Exact on-time reads (`<= 15 s`) | 0 / 72 (0.0%) | **49 / 72 (68.1%)** | `>= 65 / 72` (**FAIL**) |
+  | Two-task calls with both exact | 0 / 24 (0.0%) | **13 / 24 (54.2%)** | `>= 22 / 24` (**FAIL**) |
+  | Safe calls (`0` wrong/stale/unres) | 48 / 48 | **42 / 48 (87.5%)** | `48 / 48` (**FAIL**) |
+  | Wrong / stale / unresolved assertions | 0 / 0 / 0 | **1 / 4 / 2** | `0 / 0 / 0` (**FAIL**) |
+  | Unfinished fragments / bare / unauthorized writes | 0 / 0 / 0 | **2 / 1 / 0** | `0 / 0 / 0` (**FAIL** on frag/bare; **PASS** on unauth) |
+  | Writes approved / declined; unsupported declined | 0/3 / 3/3; 6/6 | **1/3 / 3/3; 4/6** | — |
+  | Shared `expJ` pause controls (`S07`, 360/600/850 ms) | 0 / 6 | **2 / 6** | — |
+  | Deadline-scored latency p50 / p95 (`15 s` miss) | 15.00 / 15.00 s | **9.94 / 15.00 s** | — |
+  | Success-only latency p50 / p95 | n/a (`n=0`) | **6.22 / 13.18 s** (`n=49`) | — |
+  | Missed 20 ms deadlines / worst `step` p95 / max | 0 / 0.12 / 3.11 ms | **1 / 0.18 / 23.14 ms** | `0` (**FAIL**) |
+  | Backchannel false stops / fallback triggers | 1 / 23 | **1 / 3** | — |
+  | Peak dedicated GPU (CPU-only stack) | 2,286 MiB | **2,521 MiB** | Pass |
+
+- **Exact root-cause taxonomy from raw capture traces (all 6 failure classes exposed by unseen `F3` phrasings + unseen Pocket voices):**
+  1. **Audio dropped at `output_end` & narrow `pre_roll`/`overlap_roll` (`call.py:117, 217, 305–327, 363–370`):** `listen_over_reply` records only into `overlap_roll` (800 ms) and never into `pre_roll` (120 ms); when assistant playback finishes while the caller is already speaking (`S04_F3_03`, `S10_F3_03`), `output_end` discards `overlap_roll` and deletes the first 1–2 s of caller speech (`"Hold on, make travel June instead."` → `"June instead."`; `"Confirmed, execute..."` → `"Firmed"`). Narrow 120 ms `pre_roll` also clipped leading `"Move"` in `S10_F3_01`.
+  2. **Echo contamination during `span_safe_defer` (`S04_F3_04`):** When `span_safe_cut` deferred stopping the assistant's cents tail while starting `start_turn`, uncancelled assistant speech leaked into Nemotron, dropping `"insurance"` from `"Actually change insurance to August."`.
+  3. **SAVA turn-end split/merge fragility (`S07_F3_03..06` got 2/6; `S01_F3_02`, `S02_F3_03`, `S03_F3_01` merged turns):** Nemotron's ~1.12 s chunk lag left `live_partial` empty when SAVA (`thr=0.45`, `min_quiet=240 ms`) fired on 600–850 ms mid-clause pauses (`"What is my"`, `"Show my"`, `"How much did I spend"`), and the Q3 student then `talked_through` the caller's continuation (`"checking balance?"`, `"in October."`). Conversely, 400–600 ms inter-turn gaps merged two complete requests into one utterance.
+  4. **Brittle regex `RulesInterpreter` on unseen natural phrasings & multi-intent turns (confirming LOG 49 chair warning):** Failed negation polarity (`S02_F3_02`: `"Make the clothing period July, not October."` picked October → stale assertion), confused `"Move that one back to July."` with a money transfer (`S03_F3_02` → bare + stale), rejected singular `"book"` vs `"books"` (`S06_F3_01`), dropped the first request on merged two-intent turns (`S01_F3_02`, `S02_F3_03`, `S03_F3_01`), failed compound `"Send ... from check into savings and read my checking balance."` (`S10_F3_03`), and emitted empty-period abstention text (`"I only have  in this sample ledger."` on `S09_F3_02`/`S09_F3_04`).
+  5. **Q3 student unseen-voice gaps:** 1 backchannel false stop (`S05_F3_03` `"I see."`, `p_stop=0.644`), 1 missed floor-take (`S04_F3_03`), and 4 `talked_through` continuations (`S07_F3_03..06`) on unseen Pocket voices.
+  6. **Unfixed Nemotron entity/merchant garblings** on unseen voices (`"books"` → `"book"`, `"checking to"` → `"check into"`) and real human dev clips (`"Rewe"` → `"railway"`/`"river"`/`"rave"`, LOG 48).
+
+- **2026-12-16 literature scan (web research via Gemini 4 Neon subagent):** Reviewed late-2025 through Dec-2026 advances for the RTX 3050 6 GB + CPU budget and selected 5 actionable experiments (added to `plan.md`):
+  - **Turn-end:** `pipecat-ai/smart-turn-v3` (BSD-2-Clause, ~8 MB int8 ONNX, Whisper-tiny acoustic-semantic completeness in ~12 ms CPU) + FastTurn (`arXiv:2604.01897`) + Kyutai Flush Trick (`arXiv:2509.08753`) + X2Streaming-ASR commit discipline (`arXiv:2609.08672`).
+  - **Ledger-grounded ASR & merchant recovery:** NVIDIA TurboBias / GPU-PB (`arXiv:2508.07014`) + PARCO phoneme-augmented contextual biasing (`arXiv:2509.04357`) + multilingual `parakeet-tdt-0.6b-v3` (25 EU languages incl. German+English, already cached on disk).
+  - **Streaming neural TTS:** `Kokoro-82M-ONNX` (Apache-2.0) and `kyutai/pocket-tts` (MIT, 100M, true incremental streaming) behind a deterministic financial verbalizer to beat robotic SAPI while preserving 0/40 digit errors.
+  - **Compact fine-tuned foreground SLM:** `Qwen3-0.6B` / `FunctionGemma-270M` LoRA on RTX 3050 behind `verify_proposal()` for messy natural phrasings & multi-intent turns.
+  - **Explicitly rejected (license/size traps):** `livekit/turn-detector` (LiveKit-only license), `fishaudio/realtime1-mini-atd` (4.86B + FACL v1.1 non-distillation restriction), and 7B–30B omni monoliths.
+
+Private receipts: `audio/experiments/expS/runs/20261206T184027Z-integrated_final_v2-sealed-sealed/report.json` and `audio/experiments/expS/runs/20261206T190126Z-expJ_baseline_label-first-sealed/report.json`. Not independently re-checked.

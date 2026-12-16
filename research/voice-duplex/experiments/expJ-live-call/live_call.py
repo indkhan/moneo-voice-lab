@@ -13,8 +13,11 @@ from call import Call, FRAME_MS, PHRASINGS
 from gpu_budget import GpuBudgetError, GpuBudgetMonitor, nvidia_smi_snapshot
 from replay import OverlapReplay, Replay, measure, pace
 
+REPO_ROOT = Path(__file__).resolve().parents[4]
 NEMOTRON_NAME = "nemotron-3.5-asr-streaming-0.6b"
-NEMOTRON_PATH = Path.home() / "moneo-voice-tests" / "models" / NEMOTRON_NAME / f"{NEMOTRON_NAME}-Q8_0.gguf"
+_REPO_NEMOTRON_PATH = REPO_ROOT / "audio" / "moneo-voice-tests" / "models" / NEMOTRON_NAME / f"{NEMOTRON_NAME}-Q8_0.gguf"
+_HOME_NEMOTRON_PATH = Path.home() / "moneo-voice-tests" / "models" / NEMOTRON_NAME / f"{NEMOTRON_NAME}-Q8_0.gguf"
+NEMOTRON_PATH = _REPO_NEMOTRON_PATH if _REPO_NEMOTRON_PATH.is_file() else _HOME_NEMOTRON_PATH
 
 
 def gpu_mib():
