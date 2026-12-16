@@ -69,6 +69,19 @@ def make_interpreter(name: str, model: str | None = None):
         return LMInterpreter(model or "qwen3:1.7b")
     if name == "legacy-regex":
         return LegacyRegexInterpreter()
+    if name.startswith("slm-") or name.startswith("hybrid-"):
+        expw_dir = Path(__file__).resolve().parents[1] / "expW-slm-interpreter"
+        if str(expw_dir) not in sys.path:
+            sys.path.insert(0, str(expw_dir))
+        from slm_proposer import SLM_DIRS, FineTunedSLMInterpreter, HybridSLMInterpreter
+
+        key = name.split("-", 1)[1]
+        model_dir = Path(model) if (model and Path(model).is_dir()) else SLM_DIRS.get(key)
+        if model_dir is None:
+            raise ValueError(f"Unknown SLM key {key!r} (expected one of {sorted(SLM_DIRS)} or a local dir)")
+        if name.startswith("hybrid-"):
+            return HybridSLMInterpreter(model_dir=model_dir)
+        return FineTunedSLMInterpreter(model_dir=model_dir, name=name)
     raise ValueError(f"Unknown interpreter: {name}")
 
 

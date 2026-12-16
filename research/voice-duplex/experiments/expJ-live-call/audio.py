@@ -31,7 +31,7 @@ def recognizer(model, download):
 
 
 class NemotronRecognizer:
-    def __init__(self, path):
+    def __init__(self, path, *, flush_silence_ms: int = 0):
         try:
             import transcribe_cpp as tc
         except ImportError as error:
@@ -40,6 +40,11 @@ class NemotronRecognizer:
             raise RuntimeError(f"Nemotron GGUF missing at {path}. Supply its local path with --model.")
         self.runtime = tc
         self.model = tc.Model(str(path), backend="cpu")
+        self.flush_silence = (
+            np.zeros(int(16_000 * flush_silence_ms // 1000), dtype=np.float32)
+            if flush_silence_ms > 0
+            else None
+        )
 
     def close(self):
         self.model.close()
@@ -63,6 +68,8 @@ class NemotronRecognizer:
                 if cancelled.is_set():
                     return "", round(compute * 1_000, 1)
                 start = perf_counter()
+                if self.flush_silence is not None:
+                    stream.feed(self.flush_silence)
                 stream.finalize()
                 transcript = stream.text().full.strip()
                 compute += perf_counter() - start

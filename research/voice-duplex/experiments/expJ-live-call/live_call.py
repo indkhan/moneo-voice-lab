@@ -142,8 +142,8 @@ def main():
     for mode in (live, replay):
         mode.add_argument("--engine", choices=("session", "legacy"),
                           help="session (live default): integrated expL call, council plan item 4; legacy (replay default): the original single-reply call")
-        mode.add_argument("--interpreter", choices=("rules", "lm", "legacy-regex"), default="rules",
-                          help="session engine: tagger + rules control, local <=1.7B LM proposer + verifier, or legacy-regex historical reference")
+        mode.add_argument("--interpreter", choices=("rules", "lm", "legacy-regex", "slm-granite", "hybrid-granite", "slm-qwen3", "hybrid-qwen3", "slm-smollm2", "hybrid-smollm2"), default="rules",
+                          help="session engine: tagger + rules control, fine-tuned compact SLM/hybrid + verifier, Ollama LM, or legacy-regex")
         mode.add_argument("--lm-model", default="qwen3:1.7b", help="Ollama model for --interpreter lm")
         mode.add_argument("--read-only", action="store_true", help="refuse writes instead of approval-gated sandbox writes")
         mode.add_argument("--asr", choices=("whisper", "nemotron"), default="nemotron",
@@ -167,6 +167,14 @@ def main():
                           help="session barge-in cut policy (default: span-safe-repair [Plan item 5])")
         mode.add_argument("--tts", choices=("sapi", "phonon", "pocket", "kokoro"), default="sapi",
                           help="local TTS voice (default: sapi; pocket=Kyutai Pocket TTS streaming neural [LOG 61])")
+        mode.add_argument("--stream-tts", action="store_true",
+                          help="stream Pocket/Kokoro TTS frames incrementally for <100 ms TTFA")
+        mode.add_argument("--confirm-asr", choices=("none", "parakeet-v3", "parakeet-ultra", "parakeet-unified", "rumble-2-flash"), default="none",
+                          help="selective secondary endpoint ASR rescue and write-amount cross-check")
+        mode.add_argument("--confirm-asr-backend", choices=("gpu", "cpu"), default="gpu",
+                          help="backend for --confirm-asr (default: gpu Vulkan RTX 3050)")
+        mode.add_argument("--no-aec", action="store_true",
+                          help="disable causal PBFDAF acoustic echo cancellation")
         mode.add_argument("--no-gpu-budget", action="store_true", help="disable failing on GPU budget breach/spill")
     args = parser.parse_args()
     if args.mode == "devices":
@@ -192,6 +200,7 @@ def main():
 
     call = None
     stream_recognize = None
+    confirm_recognize = None
     turn_end_fn = None
     gpu_monitor = GpuBudgetMonitor(
         check_ollama=(args.engine == "session" and args.interpreter == "lm"),
@@ -218,11 +227,17 @@ def main():
                 from q_adapter import ExperimentController as OverlapController
             controller = OverlapController(args.controller, args.controller_threshold, args.controller_threads)
         if args.engine == "session":
+            from audio import EndpointASRRecognizer
+            from callbench_adapter import CONFIRM_ASR_MODELS
             from session_call import SessionCall, make_interpreter, make_session
             from turn_end import make_turn_end
             from tts_engines import make_tts
             end_frames, turn_end_fn = make_turn_end(args.turn_end)
             tts_fn = speak if args.tts == "sapi" else make_tts(args.tts)
+            stream_tts_fn = tts_fn.stream if (args.stream_tts and hasattr(tts_fn, "stream")) else None
+            if args.confirm_asr and args.confirm_asr != "none":
+                cpath = CONFIRM_ASR_MODELS[args.confirm_asr]
+                confirm_recognize = EndpointASRRecognizer(cpath, backend=args.confirm_asr_backend)
             interp = make_interpreter(args.interpreter, args.lm_model)
             if hasattr(interp, "warm_up"):
                 interp.warm_up()
@@ -238,6 +253,9 @@ def main():
                 interpreter=interp, session=session,
                 end_frames=end_frames, turn_end_fn=turn_end_fn,
                 span_safe_cut=span_safe,
+                use_aec=not args.no_aec,
+                confirm_recognize=confirm_recognize,
+                stream_synthesize=stream_tts_fn,
             )
         else:
             call = Call(recognize, speak, args.threshold, args.phrasing, stream_recognize=stream_recognize,
@@ -297,6 +315,8 @@ def main():
             turn_end_fn.close()
         if stream_recognize is not None:
             stream_recognize.close()
+        if confirm_recognize is not None:
+            confirm_recognize.close()
     return 0
 
 

@@ -61,7 +61,7 @@ KNOWN_UNSUPPORTED_TERMS = (
 
 CORRECTION_RE = re.compile(
     r"\b(actually|sorry|i meant|i mean|make (?:that|it|the)|change (?:it|that|the)|"
-    r"switch (?:it|that|to|\w+ to)|update (?:it|that|the)|shift (?:it|that|the)|"
+    r"switch (?:it|that|the|to|\w+ to)|update (?:it|that|the)|shift (?:it|that|the|\w+ (?:over )?to)|"
     r"move (?:it|that|that one|the \w+) (?:back )?to|instead|rather|no wait|wait no|not \w+ but)\b"
     r"|^no\s*,?\s+(?:make|i meant|change)\b"
 )
@@ -69,7 +69,7 @@ SELF_REPAIR_SPLIT = re.compile(
     r"\b(?:actually|sorry|i meant|i mean|no wait|wait no|rather|instead|make that|make it)\b"
 )
 CANCEL_RE = re.compile(
-    r"\b(never ?mind|forget (?:it|that|about)|cancel|drop (?:it|that|the)|abort|stop (?:that|checking))\b"
+    r"\b(never ?mind|forget (?:it|that|the|about)|cancel|drop (?:it|that|the)|abort|stop (?:that|checking))\b"
 )
 RESUME_RE = re.compile(r"\b(resume|bring back|reopen|put back|keep checking)\b")
 BRANCH_RE = re.compile(r"\b(also check|and also|what about|how about)\b")
@@ -79,7 +79,9 @@ APPROVE_RE = re.compile(
     r"^(?:yes|confirm|confirmed|approve|approved|go ahead|do it|proceed|that'?s right|that is right)\b"
 )
 NEGATION_RE = re.compile(r"\b(no|nope|don't|do not|cancel|decline|reject|stop|never ?mind|wait|not)\b")
-DECLINE_RE = re.compile(r"^(?:no|nope|don't|do not|cancel|decline|reject|stop|never ?mind)\b")
+DECLINE_RE = re.compile(
+    r"^(?:(?:actually|wait|well)\s+)?(?:no|nope|don't|do not|cancel|decline|reject|stop|never ?mind|abort)\b"
+)
 BACKCHANNEL_RE = re.compile(
     r"^(?:mm ?hmm|m ?hmm|mhm|uh ?huh|uhhuh|okay|ok|right|yeah|yep|sure|got it|i see|alright|cool|aha)[.!?]?$"
 )
@@ -92,8 +94,8 @@ GREETING_RE = re.compile(
 SPEND_RE = re.compile(r"\b(spend|spent|spending|spen|cost|costs|paid|pay for|total|expenses?|went to|payment)\b")
 BALANCE_RE = re.compile(r"\b(balance|how much (?:is|do i have) in|what(?:'s| is)(?: sitting)? in|money in|left in)\b")
 TRANSFER_RE = re.compile(r"\b(transfer|move|send|wire)\b")
-LOG_RE = re.compile(r"\b(add|log|record) (?:an? )?(?:expense|purchase|transaction|spending)?\b")
-WRITE_ANY_RE = re.compile(r"\b(transfer|move|send|wire|pay|add|log|record|delete|remove|edit)\b")
+LOG_RE = re.compile(r"\b(?:add|log|record|put down)\b(?:\s+(?:an?\s+)?(?:expense|purchase|transaction|spending)\b)?")
+WRITE_ANY_RE = re.compile(r"\b(transfer|move|send|wire|pay|add|log|record|delete|remove|edit|close|freeze)\b")
 MONEY_MENTION_RE = re.compile(r"(?:[€$£]\s*\d|\b\d+(?:\.\d+)?\s*(?:euros?|dollars?|pounds?|cents?)\b|\b(?:euros?|dollars?|pounds?|cents?)\b)")
 NEGATED_PREFIX_RE = re.compile(r"(?:\b(?:not|instead of|rather than|no longer|never|don't check|do not check)\s+(?:the |my |for |in |on )?)$")
 
@@ -638,7 +640,7 @@ class RulesInterpreter:
             }
 
         # 7. Write requests (always creates an approval-gated proposal, never executes directly!)
-        if has_write_cue or re.search(r"^(?:please )?(?:delete|remove|edit|pay)\b", norm):
+        if has_write_cue or re.search(r"^(?:please )?(?:delete|remove|edit|pay|close|freeze)\b", norm):
             return self._write(norm, slots, money, ont)
 
         # 8. Follow-up corrections (even when echoing "balance"/"spending", e.g. "No, I mean my savings balance.")
@@ -847,8 +849,12 @@ class RulesInterpreter:
         currency = currency or ont.get("default_currency", "EUR")
         if TRANSFER_RE.search(norm) or has_implicit_transfer:
             known_accs = list(ont.get("accounts", ()))
-            to_m = re.search(r"\bto (?:my |the )?([a-z]+)\b", norm)
-            from_m = re.search(r"\bfrom (?:my |the )?([a-z]+)\b", norm)
+            acc_pat = "|".join(
+                re.escape(a)
+                for a in sorted(set(known_accs) | set(ACCOUNT_SYNONYMS.keys()), key=len, reverse=True)
+            )
+            to_m = re.search(rf"\b(?:over )?to (?:my |the )?({acc_pat}|[a-z]+)\b", norm)
+            from_m = re.search(rf"\bfrom (?:my |the )?({acc_pat}|[a-z]+)\b", norm)
             dest = to_m.group(1) if to_m else None
             src = from_m.group(1) if from_m else None
             if dest in ACCOUNT_SYNONYMS:
@@ -1116,15 +1122,23 @@ def verify_proposal(proposal: dict, text: str, context: dict, *, _allow_mixed: b
     if kind == "read_spending":
         cat = str(proposal.get("category") or "").lower()
         per = str(proposal.get("period") or "").title()
-        if not cat or cat not in known_cats or cat != slots.get("category"):
+        hit_cats = {v for _, s, v in hits if s == "category"}
+        hit_pers = {v for _, s, v in hits if s == "period"}
+        if slots.get("period"):
+            hit_pers.add(slots["period"])
+        cat_ok = (cat in hit_cats) if _allow_mixed else (cat == slots.get("category"))
+        per_ok = (per in hit_pers) if _allow_mixed else (per == slots.get("period"))
+        if not cat or cat not in known_cats or not cat_ok:
             return {"kind": "abstain", "reason": "verifier_ungrounded_category"}, False, "ungrounded_category"
-        if not per or per not in known_pers or per != slots.get("period"):
+        if not per or per not in known_pers or not per_ok:
             return {"kind": "abstain", "reason": "verifier_ungrounded_period"}, False, "ungrounded_period"
         return {"kind": "read_spending", "category": cat, "period": per}, True, None
 
     if kind == "read_balance":
         acc = str(proposal.get("account") or "").lower()
-        if not acc or acc not in known_accs or acc != slots.get("account"):
+        hit_accs = {v for _, s, v in hits if s == "account"}
+        acc_ok = (acc in hit_accs) if _allow_mixed else (acc == slots.get("account"))
+        if not acc or acc not in known_accs or not acc_ok:
             return {"kind": "abstain", "reason": "verifier_ungrounded_account"}, False, "ungrounded_account"
         return {"kind": "read_balance", "account": acc}, True, None
 

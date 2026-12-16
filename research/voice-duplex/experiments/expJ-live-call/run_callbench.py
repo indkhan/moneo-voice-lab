@@ -61,7 +61,11 @@ def summarize_gpu(run_dir: Path) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--interpreter", choices=("rules", "lm", "legacy-regex"), default="rules")
+    parser.add_argument(
+        "--interpreter",
+        choices=("rules", "lm", "legacy-regex", "slm-granite", "hybrid-granite", "slm-qwen3", "hybrid-qwen3", "slm-smollm2", "hybrid-smollm2"),
+        default="rules",
+    )
     parser.add_argument("--lm-model", default="qwen3:1.7b")
     parser.add_argument("--asr", choices=("nemotron", "whisper"), default="nemotron")
     parser.add_argument("--controller", default="student")
