@@ -308,6 +308,26 @@ def run_single_call(
                         elif sample_s >= fb:
                             queue_turn(nxt, sample_s, f"fallback_{trig.get('fallback_s', 6.0)}s:{ref}")
 
+                elif ttype == "during_playback":
+                    ref = trig.get("after_turn") or turns[max(0, next_turn_idx - 1)]["turn_id"]
+                    if ref in turn_ended_sample_s:
+                        fb = turn_ended_sample_s[ref] + float(trig.get("fallback_s", 6.0))
+                        if "phase" in trig:
+                            if monitor.info()["triggered_at"] is not None:
+                                queue_turn(nxt, sample_s, f"playback_phase:{monitor.info()['trigger_reason']}")
+                            elif sample_s >= fb:
+                                queue_turn(nxt, sample_s, f"fallback_{trig.get('fallback_s', 6.0)}s:{ref}")
+                        else:
+                            started = out_started_after.get(ref)
+                            off_ms = float(trig.get("offset_ms", trig.get("delay_ms", 500)))
+                            if started is not None and sample_s >= started + off_ms / 1000.0:
+                                queue_turn(nxt, sample_s, f"during_playback_offset:{ref}")
+                            elif sample_s >= fb:
+                                queue_turn(nxt, sample_s, f"fallback_{trig.get('fallback_s', 6.0)}s:{ref}")
+
+                else:
+                    raise ValueError(f"Unsupported trigger type {ttype!r} in {script['call_id']}")
+
             # Pop next caller frame
             if input_queue:
                 mic_frame, ended_tid = input_queue.popleft()
