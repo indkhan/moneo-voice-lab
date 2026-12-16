@@ -105,6 +105,8 @@ class TestGermanAndLocalMerchants(unittest.TestCase):
             ("How much did I pay at Allday this month?", "Aldi"),
             ("I spent 22 euros at Etika for groceries.", "Edeka"),
             ("Paid 19 euros at Edica yesterday.", "Edeka"),
+            ("Check spending at a deca in October.", "Edeka"),
+            ("Check spending at a ral in March.", "Aral"),
             ("I bought soap at Diem for 8 euros.", "DM"),
             ("I spent 12 euros at D M yesterday.", "DM"),
             ("How much did I spend at Roseman last month?", "Rossmann"),

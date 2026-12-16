@@ -1448,7 +1448,18 @@ class LedgerResolver:
                         and span_toks[1].folded == "and"
                         and len(span_toks[2].folded) == 1
                     )
-                    if not is_alnum_like and not is_and_acronym:
+                    # Leading single-vowel ASR split before an uncommon syllable in a financial slot
+                    # (e.g. "at a deca" -> "Edeka", "at a ral" -> "Aral"), never firing on protected nouns.
+                    is_vowel_split = (
+                        width == 2
+                        and span_toks[0].folded in ("a", "e", "i", "o", "u")
+                        and not self._is_protected_token(span_toks[1])
+                        and span_toks[1].folded not in self._exact_folded
+                        and len(span_toks[1].folded) >= 3
+                        and i > 0
+                        and tokens[i - 1].folded in ("at", "from", "to", "for", "on", "in")
+                    )
+                    if not is_alnum_like and not is_and_acronym and not is_vowel_split:
                         # First token must be non-protected; trailing token may be a short
                         # split syllable like "way" in "Ray Way", but never a prep/verb/pronoun/number
                         if self._is_protected_token(span_toks[0]):
