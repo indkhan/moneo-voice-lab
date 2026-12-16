@@ -248,6 +248,44 @@ class SessionCallTests(unittest.TestCase):
         mismatched = [e for e in ev2 if e["event"] == "interpreted" and (e.get("confirm_asr") or {}).get("mode") == "write_mismatch"]
         self.assertEqual(len(mismatched), 1)
 
+        # 3) Currency mismatch ($50 vs €50) -> safe write_mismatch; empty alt -> write_unconfirmed (never write_verified)
+        ledger3 = SyntheticLedger.default()
+        session3 = make_session(delays={"transfer": 50}, ledger=ledger3)
+        call3 = SessionCall(
+            recognize=lambda pcm: "Transfer fifty euros from checking to savings.",
+            synthesize=lambda text: SILENCE * 5,
+            session=session3,
+            end_frames=4,
+            confirm_recognize=lambda pcm: "Transfer fifty dollars from checking to savings.",
+        )
+        call3.worker = ImmediateWorker()
+        call3.interpret_worker = ImmediateWorker()
+        call3.voice = ImmediateWorker()
+        for i in range(60):
+            call3.step(VOICE if i < 10 else SILENCE, i * 0.02)
+        ev3 = call3.drain_events()
+        call3.close()
+        self.assertIsNone(session3.pending_approval)
+        self.assertTrue(any((e.get("confirm_asr") or {}).get("mode") == "write_mismatch" for e in ev3 if e["event"] == "interpreted"))
+
+        ledger4 = SyntheticLedger.default()
+        session4 = make_session(delays={"transfer": 50}, ledger=ledger4)
+        call4 = SessionCall(
+            recognize=lambda pcm: "Transfer fifty euros from checking to savings.",
+            synthesize=lambda text: SILENCE * 5,
+            session=session4,
+            end_frames=4,
+            confirm_recognize=lambda pcm: "",
+        )
+        call4.worker = ImmediateWorker()
+        call4.interpret_worker = ImmediateWorker()
+        call4.voice = ImmediateWorker()
+        for i in range(60):
+            call4.step(VOICE if i < 10 else SILENCE, i * 0.02)
+        ev4 = call4.drain_events()
+        call4.close()
+        self.assertTrue(any((e.get("confirm_asr") or {}).get("mode") == "write_unconfirmed" for e in ev4 if e["event"] == "interpreted"))
+
     def test_streaming_tts_playback_and_barge_in_cancel(self):
         ledger = SyntheticLedger.default()
         session = make_session(delays={"checking": 40}, ledger=ledger)

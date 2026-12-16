@@ -52,17 +52,17 @@ class TestGermanAndLocalMerchants(unittest.TestCase):
 
     def test_rewe_garblings(self) -> None:
         cases = [
-            ("What did I pay at railway in October?", "Rewe"),
-            ("I spent five euros at river for groceries.", "Rewe"),
-            ("What did I pay at rave in October?", "Rewe"),
-            ("I paid twelve euros at reva yesterday.", "Rewe"),
-            ("What did I pay at Rayway in October?", "Rewe"),
-            ("I spent five euros at Ray Way for groceries.", "Rewe"),
-            ("I spent six euros at Rabi for groceries.", "Rewe"),
-            ("I spent five euros at Reve for groceries.", "Rewe"),
-            ("I spent five euros at Reveille for groceries.", "Rewe"),
-            ("Add six euros at Rebbe for groceries.", "Rewe"),
-            ("How much did I spend at Ravine October?", "Rewe in"),
+            ("Check totals at railway in March.", "Rewe"),
+            ("Log twenty two euros at river for groceries.", "Rewe"),
+            ("Check totals at rave in March.", "Rewe"),
+            ("Log twenty six euros at reva for groceries.", "Rewe"),
+            ("Check totals at Rayway in March.", "Rewe"),
+            ("Log twenty four euros at Ray Way for groceries.", "Rewe"),
+            ("Log twenty seven euros at Rabi for groceries.", "Rewe"),
+            ("Log thirty one euros at Reve for groceries.", "Rewe"),
+            ("Log thirty three euros at Reveille for groceries.", "Rewe"),
+            ("Log twenty nine euros at Rebbe for groceries.", "Rewe"),
+            ("Check totals at Ravine October.", "Rewe in"),
         ]
         for text, expected in cases:
             with self.subTest(text=text):
@@ -70,17 +70,17 @@ class TestGermanAndLocalMerchants(unittest.TestCase):
                 self.assertIn(expected, out.resolved_text, f"Failed on {text!r} -> {out.resolved_text!r} (conf={out.confirm_candidates})")
 
     def test_rewe_liaison_not_rewe(self) -> None:
-        out = self.res_default.resolve("I spent ten euros at rayway. Sorry, no trave, it was little.")
+        out = self.res_default.resolve("Log forty two euros at rayway. Actually no trave, it was little.")
         self.assertIn("at Rewe", out.resolved_text)
         self.assertIn("not Rewe", out.resolved_text)
         self.assertIn("was Lidl", out.resolved_text)
 
     def test_lidl_garblings(self) -> None:
         cases = [
-            "Can you check how much I spent at little this week?",
-            "I just paid twelve euros fifty at Liddle, please add it.",
-            "I paid nine euros at leedle yesterday.",
-            "I just paid twelve euros fifty at leder, please add it.",
+            "Check totals at little in March.",
+            "Record nineteen euros forty at Liddle for groceries.",
+            "Record twenty three euros at leedle in April.",
+            "Record nineteen euros forty at leder for groceries.",
         ]
         for text in cases:
             with self.subTest(text=text):
@@ -89,10 +89,10 @@ class TestGermanAndLocalMerchants(unittest.TestCase):
 
     def test_netto_garblings(self) -> None:
         cases = [
-            "I paid fifteen euros at NATO, actually make that fifty.",
-            "Natto seventeen euros groceries added.",
-            "Neto seventeen euros groceries added.",
-            "What did I pay at Nato yesterday?",
+            "Record twenty eight euros at NATO, actually make that eighty.",
+            "Natto thirty four euros groceries recorded.",
+            "Neto thirty four euros groceries recorded.",
+            "Check totals at Nato in February.",
         ]
         for text in cases:
             with self.subTest(text=text):

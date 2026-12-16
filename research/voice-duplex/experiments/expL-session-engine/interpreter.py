@@ -718,8 +718,8 @@ class RulesInterpreter:
 
     def _try_multi_intent(self, raw_text: str, context: dict) -> dict | None:
         """Split a merged two-sentence or two-clause financial turn into sequential verified actions."""
-        # 1. Split on sentence punctuation (preserving decimals like 52.40)
-        parts = [p.strip() for p in re.split(r"(?<!\d)[.?!]+(?!\d)\s*", raw_text.strip()) if p.strip()]
+        # 1. Split on sentence punctuation (preserving decimals like 52.40, while splitting '50. What...')
+        parts = [p.strip() for p in re.split(r"(?:[?!]+|\.(?!\d))\s*", raw_text.strip()) if p.strip()]
         if len(parts) < 2:
             # 2. Split on clear inter-request conjunctions (never inside '50 euros and 40 cents')
             norm = normalize(raw_text)

@@ -39,6 +39,7 @@ class NLMSAcousticEchoCanceller:
         self.W = np.zeros((self.P, self.F), dtype=np.complex64)
         self.X_hist = np.zeros((self.P, self.F), dtype=np.complex64)
         self.x_prev = np.zeros(self.B, dtype=np.float32)
+        self.own_rms_hist = np.zeros(self.P, dtype=np.float32)
         self.psd = np.full(self.F, self.reg, dtype=np.float32)
         self.erle_ema: float = 1.0
         self.converged: bool = False
@@ -48,6 +49,7 @@ class NLMSAcousticEchoCanceller:
         self.W.fill(0.0)
         self.X_hist.fill(0.0)
         self.x_prev.fill(0.0)
+        self.own_rms_hist.fill(0.0)
         self.psd.fill(self.reg)
         self.erle_ema = 1.0
         self.converged = False
@@ -84,7 +86,9 @@ class NLMSAcousticEchoCanceller:
         self.X_hist[0] = X_cur
 
         own_rms = float(np.sqrt(np.mean(own * own) + 1e-12))
-        if own_rms < self.active_own_rms:
+        self.own_rms_hist[1:] = self.own_rms_hist[:-1]
+        self.own_rms_hist[0] = own_rms
+        if float(np.max(self.own_rms_hist)) < self.active_own_rms:
             return mic_pcm
 
         # Frequency-domain linear convolution (keep last B samples via overlap-save)

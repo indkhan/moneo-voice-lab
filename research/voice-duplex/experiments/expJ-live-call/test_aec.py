@@ -76,6 +76,25 @@ class TestNLMSAcousticEchoCanceller(unittest.TestCase):
         # Must be super fast (< 1.5 ms per 20 ms frame on CPU)
         self.assertLess(elapsed_ms / 80.0, 1.5)
 
+    def test_cancels_delayed_echo_tail_when_current_reference_is_silent(self):
+        rng = np.random.default_rng(19)
+        aec = NLMSAcousticEchoCanceller()
+        frame = 320
+        total = frame * 55
+        own_full = np.zeros(total, dtype=np.float32)
+        own_full[: frame * 50] = (0.35 * rng.standard_normal(frame * 50)).astype(np.float32)
+        h_true = np.zeros(512, dtype=np.float32)
+        h_true[320] = 0.45  # 20 ms pure delayed echo arriving 1 frame AFTER playback stops!
+        echo_full = np.convolve(own_full, h_true)[:total]
+        outs = []
+        for i in range(0, total, frame):
+            outs.append(_from_pcm(aec.process_frame(_to_pcm(echo_full[i : i + frame]), _to_pcm(own_full[i : i + frame]))))
+        # Frame 50 has silent own_pcm, but delayed echo from frame 49 arrives in mic!
+        tail_echo = echo_full[frame * 50 : frame * 51]
+        tail_out = outs[50]
+        erle_tail_db = 10.0 * np.log10((np.mean(tail_echo ** 2) + 1e-12) / (np.mean(tail_out ** 2) + 1e-12))
+        self.assertGreater(erle_tail_db, 10.0, f"Expected >10 dB ERLE on silent-ref delayed tail, got {erle_tail_db:.1f} dB")
+
 
 if __name__ == "__main__":
     unittest.main()

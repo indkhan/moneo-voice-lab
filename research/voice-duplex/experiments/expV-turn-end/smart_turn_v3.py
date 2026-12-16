@@ -395,7 +395,12 @@ class SmartTurnV3Detector:
 
             assert job is not None
             gen_id, q_ms, pcm_bytes = job
-            prob, total_ms, onnx_ms = self._model.predict_pcm(pcm_bytes)
+            try:
+                prob, total_ms, onnx_ms = self._model.predict_pcm(pcm_bytes)
+            except Exception:
+                with self._cond:
+                    self._in_flight = False
+                continue
 
             with self._cond:
                 self._in_flight = False

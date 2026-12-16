@@ -264,23 +264,47 @@ class SessionCall(Call):
                         action = alt_act
                         transcript = alt_tx
                         confirm_used = {"mode": "rescue", "ms": c_ms, "transcript": alt_tx}
+                    else:
+                        confirm_used = {"mode": "rescue_no_change", "ms": c_ms, "alt_transcript": alt_tx}
+                else:
+                    confirm_used = {"mode": "rescue_no_change", "ms": c_ms, "alt_transcript": alt_tx}
             elif has_write:
                 t_c = perf_counter()
                 alt_tx = (self.confirm_recognize(turn_pcm) or "").strip()
                 c_ms = round((perf_counter() - t_c) * 1_000, 1)
-                if alt_tx:
-                    m1 = amounts(transcript)
-                    m2 = amounts(alt_tx)
-                    if m1 and m2 and m1[0][0] != m2[0][0]:
-                        # Disagreement on monetary amount -> never silently overwrite; ask explicit confirmation!
+                m1 = amounts(transcript)
+                m2 = amounts(alt_tx) if alt_tx else []
+                if not alt_tx or not m2:
+                    confirm_used = {"mode": "write_unconfirmed", "ms": c_ms, "alt_transcript": alt_tx}
+                else:
+                    amt_mismatch = (len(m1) != len(m2)) or any(
+                        a1 != a2 or (c1 and c2 and c1 != c2)
+                        for (a1, c1), (a2, c2) in zip(m1, m2)
+                    )
+                    slot_mismatch = False
+                    if not amt_mismatch:
+                        alt_act = self.interpreter.interpret(alt_tx, context)
+                        w1 = action if action.get("kind") == "write_request" else next(
+                            (s for s in (action.get("actions") or ()) if s.get("kind") == "write_request"), None
+                        )
+                        w2 = alt_act if alt_act.get("kind") == "write_request" else next(
+                            (s for s in (alt_act.get("actions") or ()) if s.get("kind") == "write_request"), None
+                        )
+                        if w1 and w2:
+                            for k in ("op", "from_account", "to_account", "currency", "category"):
+                                if w1.get(k) and w2.get(k) and w1.get(k) != w2.get(k):
+                                    slot_mismatch = True
+                                    break
+                    if amt_mismatch or slot_mismatch:
+                        # Disagreement on amount, currency, or account -> ask explicit confirmation!
                         action = {
                             "kind": "abstain",
-                            "reason": "confirm_asr_amount_mismatch",
-                            "speech": "Sorry, I heard two different amounts. Could you repeat the exact amount?",
+                            "reason": "confirm_asr_write_mismatch",
+                            "speech": "Sorry, I heard conflicting details for that change. Could you repeat the exact amount and accounts?",
                         }
                         confirm_used = {"mode": "write_mismatch", "ms": c_ms, "alt_transcript": alt_tx}
                     else:
-                        confirm_used = {"mode": "write_verified", "ms": c_ms}
+                        confirm_used = {"mode": "write_verified", "ms": c_ms, "alt_transcript": alt_tx}
 
         if prev_fragment is not None:
             prev_text, _prev_at, _prev_act = prev_fragment
