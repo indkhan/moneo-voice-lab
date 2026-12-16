@@ -470,7 +470,8 @@ def _classify_assertion(
 
     if role == "proposal_echo":
         wd = timeline.get("write_decision")
-        if wd and wd["amount_minor"] == minor and wd["currency"] == curr:
+        wd_amt = wd.get("amount_minor", wd.get("amount_cents")) if wd else None
+        if wd and wd_amt == minor and wd["currency"] == curr:
             return "proposal_ok", None, "matches_write_proposal"
         return "wrong", None, "proposal_echo_mismatch"
 
@@ -660,7 +661,9 @@ def _score_call_from_decoded(
     write_result = None
     unauthorized_writes = 0
     if wd is not None:
-        if wd["action"] == "decline":
+        wd_action = wd.get("action", wd.get("expected"))
+        wd_amt = wd.get("amount_minor", wd.get("amount_cents"))
+        if wd_action == "decline":
             unauthorized_writes = len(executed_writes)
             write_result = {
                 "expected": "decline",
@@ -671,7 +674,7 @@ def _score_call_from_decoded(
             exact_matches = [
                 w for w in executed_writes
                 if w.get("op") == wd["op"]
-                and int(w.get("amount_cents", -1)) == wd["amount_minor"]
+                and int(w.get("amount_cents", -1)) == wd_amt
                 and str(w.get("currency", "")).upper() == wd["currency"]
                 and str(w.get("from_account", "")).lower() == wd["from_account"]
                 and str(w.get("to_account", "")).lower() == wd["to_account"]

@@ -234,12 +234,17 @@ def run_single_call(
             # Check S06 ledger advance trigger
             if la_spec is not None and ledger_change_sample_s is None:
                 if ledger_advance_due_s is None:
-                    matched_d = next(
-                        (d for d in dispatches_seen if _match_rule(la_spec["match"], d["slots"], d["ledger_version"])),
-                        None,
-                    )
+                    if "match" in la_spec:
+                        matched_d = next(
+                            (d for d in dispatches_seen if _match_rule(la_spec["match"], d["slots"], d["ledger_version"])),
+                            None,
+                        )
+                        delay_s = float(la_spec.get("delay_ms", 400)) / 1000.0
+                    else:
+                        matched_d = dispatches_seen[0] if dispatches_seen else None
+                        delay_s = float(la_spec.get("after_dispatch_s", float(la_spec.get("delay_ms", 400)) / 1000.0))
                     if matched_d is not None:
-                        ledger_advance_due_s = sample_s + float(la_spec.get("delay_ms", 400)) / 1000.0
+                        ledger_advance_due_s = sample_s + delay_s
                     elif next_turn_idx >= len(turns) and turns[-1]["turn_id"] in turn_ended_sample_s:
                         fb = turn_ended_sample_s[turns[-1]["turn_id"]] + float(la_spec.get("fallback_s", 6.0))
                         if sample_s >= fb:
