@@ -517,6 +517,7 @@ def make_neural_tts(name: str = "pocket_int8", **kwargs):
         return SapiTTS(**kwargs)
     if key in ("pocket", "pocket_tts", "pocket_int8"):
         kwargs.setdefault("quantize", True)
+        kwargs.setdefault("replace_label_colon", ", ")
         return PocketStreamingTTS(**kwargs)
     if key == "pocket_fp32":
         kwargs["quantize"] = False

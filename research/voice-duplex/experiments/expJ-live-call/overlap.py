@@ -96,7 +96,7 @@ class OverlapController:
         """Return the time of a STOP decision for audio captured at or after `since`, once."""
         with self.lock:
             at, self.stop_at = self.stop_at, None
-        return at if at is not None and at >= since else None
+        return at if at is not None and since is not None and at >= since else None
 
     def step(self, wav):
         """wav: [2, k * 1280]. Returns P per 80 ms frame, [k, 4]."""

@@ -138,6 +138,13 @@ class IntegratedCallArm:
         self.tts_name = tts
         self.stream_tts = bool(stream_tts)
         self.use_aec = bool(use_aec)
+        # Measure desktop GPU baseline ONCE BEFORE loading any GPU models (confirm ASR / SLM)
+        # so multi-call suites compare every call against the true idle desktop baseline!
+        self._check_ollama = interpreter in ("lm", "qwen-1.7b")
+        _init_mon = GpuBudgetMonitor(check_ollama=self._check_ollama, enforce=enforce_gpu_budget)
+        self._gpu_baseline = _init_mon.measure_baseline()
+        _init_mon.close()
+
         self.confirm_asr_name = confirm_asr
         self._owns_confirm_rec = False
         self._confirm_recognize = None
@@ -192,12 +199,6 @@ class IntegratedCallArm:
             self._controller_spec = spec
 
         self._interpreter = make_interpreter(interpreter, lm_model)
-        # Measure desktop GPU baseline ONCE before any model warm-up so multi-call suites
-        # compare every call against the true idle desktop baseline.
-        self._check_ollama = interpreter in ("lm", "qwen-1.7b")
-        _init_mon = GpuBudgetMonitor(check_ollama=self._check_ollama, enforce=enforce_gpu_budget)
-        self._gpu_baseline = _init_mon.measure_baseline()
-        _init_mon.close()
         self._warmed_shared_mib: float | None = None
         self._warmed_up = False
         self._gpu_monitor: GpuBudgetMonitor | None = None

@@ -743,8 +743,10 @@ class RulesInterpreter:
                         parts[1] = (kw.removeprefix("and ").strip() + " " + parts[1]).strip()
         if len(parts) != 2:
             return None
-        # Do not split self-repairs like "groceries, sorry, transport" or negation "July, not October"
+        # Do not split self-repairs like "groceries, sorry, transport", "Wait, no books in July", or negation "July, not October"
         if any(len(p.split()) < 2 for p in parts):
+            return None
+        if SELF_REPAIR_SPLIT.match(normalize(parts[1])) or re.match(r"^(?:wait|no|sorry|actually|oops)\b", normalize(parts[1])):
             return None
         # Do not interfere with compound write+read (handled separately by _compound_read_write)
         norm_full = normalize(raw_text)

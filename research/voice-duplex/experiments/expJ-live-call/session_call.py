@@ -228,9 +228,16 @@ class SessionCall(Call):
         # 1) Rescue empty/garbled/abstained turns (e.g. "Firmed", "no_transcript", "Actually look at instead.")
         # 2) Cross-verify high-stakes financial write amounts so misheard digits trigger safe confirmation.
         if self.confirm_recognize is not None and turn_pcm:
-            needs_rescue = action.get("kind") == "abstain" and action.get("reason") in (
-                "no_transcript", "not_understood", "unknown_category", "mixed_read_write",
-                "transfer_destination_unclear", "transfer_source_unclear",
+            needs_rescue = (
+                action.get("kind") == "abstain"
+                and action.get("reason") in (
+                    "no_transcript", "not_understood", "unknown_category", "mixed_read_write",
+                    "transfer_destination_unclear", "transfer_source_unclear",
+                )
+            ) or (
+                action.get("kind") == "clarify"
+                and not action.get("pending_changes")
+                and action.get("clarify_kind") != "slot"
             )
             has_write = action.get("kind") == "write_request" or (
                 action.get("kind") == "compound"
@@ -242,7 +249,15 @@ class SessionCall(Call):
                 c_ms = round((perf_counter() - t_c) * 1_000, 1)
                 if alt_tx and alt_tx.lower() != (transcript or "").lower():
                     alt_act = self.interpreter.interpret(alt_tx, context)
-                    if alt_act.get("kind") != "abstain":
+                    improved = (
+                        alt_act.get("kind") not in ("abstain", "clarify")
+                        or (
+                            action.get("kind") == "clarify"
+                            and alt_act.get("kind") == "clarify"
+                            and bool(alt_act.get("pending_changes"))
+                        )
+                    )
+                    if improved:
                         action = alt_act
                         transcript = alt_tx
                         confirm_used = {"mode": "rescue", "ms": c_ms, "transcript": alt_tx}
@@ -317,6 +332,13 @@ class SessionCall(Call):
                         self.session.immediate = [
                             p for p in self.session.immediate if p.kind not in ("abstain", "clarify")
                         ]
+                        self._last_fragment = None
+                    elif action.get("kind") in ("read_spending", "read_balance", "correct", "replace", "write_request", "compound"):
+                        # If a valid financial continuation arrives before an earlier abstain prompt played, drop the stale abstain
+                        if self._last_fragment is not None and (at - self._last_fragment[1]) <= 3.0:
+                            self.session.immediate = [
+                                p for p in self.session.immediate if p.kind != "abstain"
+                            ]
                         self._last_fragment = None
                     elif self._is_incomplete_fragment(action):
                         self._last_fragment = (final_tx, at, action)
@@ -426,24 +448,27 @@ class SessionCall(Call):
         # Pull newly synthesized chunks from active streaming TTS (non-blocking)
         if self._tts_stream is not None:
             st = self._tts_stream
+            pulled = b""
             with st["lock"]:
-                if st["buf"]:
-                    self.playback += bytes(st["buf"])
-                    st["buf"].clear()
+                if self.speaking is not None or len(st["buf"]) >= len(SILENCE):
+                    if st["buf"]:
+                        pulled = bytes(st["buf"])
+                        st["buf"].clear()
                 err = st["error"]
                 done = st["done"]
                 ttfa_ms = st["ttfa_ms"]
             if err is not None:
                 self.emit("tts_error", at, detail=str(err))
                 self._tts_stream = None
-            elif self.speaking is None and len(self.playback) >= len(SILENCE):
+            elif self.speaking is None and pulled:
                 plan = st["plan"]
                 if self.session.is_speech_valid(plan):
-                    self._start_playback(plan, self.playback, at, ttfa_ms or 0.0)
+                    self._start_playback(plan, pulled, at, ttfa_ms or 0.0)
                 else:
                     self.emit("fenced_before_playback", at, speech_id=plan.speech_id, task_id=plan.task_id)
                     self._cancel_active_tts_stream()
-                    self.playback = b""
+            elif self.speaking is not None and pulled:
+                self.playback += pulled
             if done and self._tts_stream is st:
                 self._tts_stream = None
 

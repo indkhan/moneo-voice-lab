@@ -77,25 +77,33 @@ class NemotronRecognizer:
 
 
 class EndpointASRRecognizer:
-    """Backend-agnostic endpoint GGUF recognizer (`transcribe_cpp`: Parakeet v3/Ultra, Canary, etc.)."""
+    """Backend-agnostic endpoint GGUF recognizer (`transcribe_cpp`: Parakeet v3/Ultra, Rumble, etc.)."""
 
-    def __init__(self, path, *, backend="gpu", n_threads=4, language=None):
+    def __init__(self, path, *, backend="vulkan", n_threads=4, language=None):
         import os
+
+        if not Path(path).is_file():
+            raise RuntimeError(f"ASR GGUF missing at {path}")
+        tc_backend = "vulkan" if backend in ("gpu", "vulkan") else backend
+        # Select discrete NVIDIA RTX 3050 Vulkan device (device 1 when Intel UHD is 0) if unset
+        if tc_backend == "vulkan" and not os.environ.get("GGML_VK_VISIBLE_DEVICES"):
+            os.environ["GGML_VK_VISIBLE_DEVICES"] = "1"
         try:
             import transcribe_cpp as tc
         except ImportError as error:
             raise RuntimeError("Install transcribe_cpp to use EndpointASRRecognizer.") from error
-        if not Path(path).is_file():
-            raise RuntimeError(f"ASR GGUF missing at {path}")
-        # Select discrete NVIDIA RTX 3050 Vulkan device (device 1 when Intel UHD is 0) if unset
-        if backend in ("gpu", "vulkan") and not os.environ.get("GGML_VK_VISIBLE_DEVICES"):
-            os.environ["GGML_VK_VISIBLE_DEVICES"] = "1"
         self.runtime = tc
         self.path = str(path)
-        self.backend = backend
+        self.backend = tc_backend
         self.n_threads = int(n_threads)
         self.language = language
-        self.model = tc.Model(str(path), backend=backend)
+        self.model = tc.Model(str(path), backend=tc_backend)
+        # Warm up Vulkan pipelines once so first live rescue call is fast (~120 ms)
+        with self.model.session(n_threads=self.n_threads) as session:
+            try:
+                session.run(np.zeros(16_000, dtype=np.float32), language=self.language, timestamps="none")
+            except (tc.UnsupportedRequest, tc.InvalidArgument, tc.NotImplementedByModel):
+                session.run(np.zeros(16_000, dtype=np.float32), timestamps="none")
 
     def close(self):
         self.model.close()
@@ -106,9 +114,9 @@ class EndpointASRRecognizer:
         samples = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
         with self.model.session(n_threads=self.n_threads) as session:
             try:
-                res = session.transcribe(samples, language=self.language)
-            except self.runtime.UnsupportedRequest:
-                res = session.transcribe(samples)
+                res = session.run(samples, language=self.language, timestamps="none")
+            except (self.runtime.UnsupportedRequest, self.runtime.InvalidArgument, self.runtime.NotImplementedByModel):
+                res = session.run(samples, timestamps="none")
         return (res.text if hasattr(res, "text") else str(res)).strip()
 
 
