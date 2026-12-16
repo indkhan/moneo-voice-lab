@@ -1108,3 +1108,22 @@ Reported the one-shot CallBench v0 sealed held-out evaluation captured on 2026-1
   - **Explicitly rejected (license/size traps):** `livekit/turn-detector` (LiveKit-only license), `fishaudio/realtime1-mini-atd` (4.86B + FACL v1.1 non-distillation restriction), and 7B–30B omni monoliths.
 
 Private receipts: `audio/experiments/expS/runs/20261206T184027Z-integrated_final_v2-sealed-sealed/report.json` and `audio/experiments/expS/runs/20261206T190126Z-expJ_baseline_label-first-sealed/report.json`. Not independently re-checked.
+
+## 57. expV Turn-End: `smart_turn_v3_sava_hybrid` (8.3 MB int8 ONNX + SAVA, 100% CPU) passes every LOG 52 gate (`2/40` cuts, `1/40` merges, `359.9 ms` p95) and cuts unseen F3 inter-turn merges by 80% (`5/24 -> 1/24`) (2026-12-16)
+
+Integrated `pipecat-ai/smart-turn-v3` (`smart-turn-v3.2-cpu.onnx`, `8.28 MB`, BSD-2-Clause, revision `f766f81d`, SHA-256 `2bb02631...`) in [expV-turn-end](experiments/expV-turn-end/README.md) using pure-NumPy Whisper 80-mel log-mel features (verified `< 2e-6` max abs diff vs `WhisperFeatureExtractor`) on `onnxruntime` CPU (`0.0 MiB` GPU, `+39.3 MiB` RSS, `41.4 / 51.8 ms` p50/p95 on 4 shared CPU threads, `~25 ms` on idle CPU). **Evidence level: real human dev audio (`strong-model-dev.jsonl`) + synthetic dev & F3 diagnostic timed software replay** (not device capture; CallBench v1 untouched).
+
+- **Root causes diagnosed on CallBench F3:**
+  - All `3/4` F3 merges (`S01_F3_02`, `S02_F3_03`, `S03_F3_01`) were caused by `turn_end.py`'s `_ends_with_dangling_word(partial_text)` holding SAVA for `750 ms` on stale 1.12 s lagged Nemotron partials frozen by `call.py`'s 80 ms holdback.
+  - Both `"What is my [600ms]"` (`S07_F3_04`) and `"Show my [850ms]"` (`S07_F3_06`) cut early because `< 1.12 s` audio left Nemotron's partial empty `""`; Smart Turn v3 reads raw audio directly (`0.099` and `0.007`) and holds both cleanly.
+  - Capping Smart Turn tail checks at `<= 320 ms` prevents dead digital silence from inflating P(complete) on long pauses.
+- **Paired causal 20 ms replay across Suite 1 (80 frozen LOG 52 dev timelines) and Suite 2 (10 F3 diagnostic timelines):**
+
+  | Turn-end arm (CPU, 0 MiB GPU) | S1 Cuts (`<=2/40`) | S1 Merges (`<=2/40`) | S1 p50 / p95 (`<=610 ms`) | S1 Gate | S2 Cuts | S2 Merges | All 24 F3 gaps merged |
+  |---|---:|---:|---:|---|---:|---:|---:|
+  | `sava_default` (LOG 55) | 3 / 40 | 2 / 40 | 244.0 / 264.0 ms | FAIL | 5 / 6 | 3 / 4 | 5 / 24 |
+  | `sava_log52` (LOG 52) | 1 / 40 | 2 / 40 | 264.0 / 464.0 ms | PASS | 4 / 6 | 3 / 4 | — |
+  | `smart_turn_v3_cpu_capped` (standalone) | 32 / 40 | 2 / 40 | 251.1 / 353.7 ms | FAIL | 4 / 6 | 0 / 4 | 0 / 24 |
+  | **`smart_turn_v3_sava_hybrid` (promoted)** | **2 / 40** | **1 / 40** | **251.1 / 359.9 ms** | **PASS** | **4 / 6** | **0 / 4** | **1 / 24** |
+
+- **Wired as live default (`--turn-end smart-turn-sava`)** in `expJ-live-call/turn_end.py`, `callbench_adapter.py`, `run_callbench.py`, and `live_call.py` (104 ms faster at p95 than `sava_log52`, zero Nemotron partial-lag coupling, 9/9 `expV` unit tests pass). Private receipts: `audio/experiments/expV/results.json`. Not independently re-checked.

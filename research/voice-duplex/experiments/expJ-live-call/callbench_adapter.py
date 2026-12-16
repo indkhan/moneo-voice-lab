@@ -117,7 +117,7 @@ class IntegratedCallArm:
             self.end_frames = end_frames
         else:
             from turn_end import make_turn_end
-            ef, te_fn = make_turn_end(turn_end or "sava")
+            ef, te_fn = make_turn_end(turn_end or "smart-turn-sava")
             self.end_frames = end_frames if end_frames is not None else ef
             self.turn_end_fn = te_fn
             self._owns_turn_end = te_fn is not None

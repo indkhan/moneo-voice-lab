@@ -66,7 +66,7 @@ def main() -> int:
     parser.add_argument("--asr", choices=("nemotron", "whisper"), default="nemotron")
     parser.add_argument("--controller", default="student")
     parser.add_argument("--phrasing", choices=("label-first", "context-first", "figure-first"), default="label-first")
-    parser.add_argument("--turn-end", choices=("sava", "energy360", "energy700"), default="sava")
+    parser.add_argument("--turn-end", choices=("smart-turn-sava", "smart-turn-v3", "sava", "energy360", "energy700"), default="smart-turn-sava")
     parser.add_argument("--cut-policy", choices=("span-safe-repair", "cut-repair", "immediate"), default="span-safe-repair")
     parser.add_argument("--tts", choices=("sapi", "phonon"), default="sapi")
     parser.add_argument("--end-frames", type=int, default=None)

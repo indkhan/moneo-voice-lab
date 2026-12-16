@@ -204,6 +204,20 @@ class SavaTurnEndDetector:
 
 def make_turn_end(spec: str = "sava"):
     """Return `(end_frames, turn_end_fn)` for the requested turn-end strategy."""
+    if spec in ("smart-turn-sava", "st-sava", "hybrid"):
+        expv_dir = Path(__file__).resolve().parents[1] / "expV-turn-end"
+        if str(expv_dir) not in sys.path:
+            sys.path.insert(0, str(expv_dir))
+        from smart_turn_v3 import SmartTurnSavaHybridDetector
+
+        return 70, SmartTurnSavaHybridDetector(sava_weights_path=_find_sava_weights())
+    if spec in ("smart-turn", "smart-turn-v3"):
+        expv_dir = Path(__file__).resolve().parents[1] / "expV-turn-end"
+        if str(expv_dir) not in sys.path:
+            sys.path.insert(0, str(expv_dir))
+        from smart_turn_v3 import SmartTurnV3Detector
+
+        return 70, SmartTurnV3Detector()
     if spec in ("sava", "sava-partial"):
         return 70, SavaTurnEndDetector(threshold=0.45, min_quiet_ms=240, dangling_hold_ms=750, backstop_ms=1400)
     if spec in ("energy360", "360ms"):

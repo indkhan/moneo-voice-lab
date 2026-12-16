@@ -161,8 +161,8 @@ def main():
                           help="echo-aware barge-in: student (default, LOG 47), none, head-r3, full-r3, head, released, head-int8, head-gpu, expP weights, or student:<expQ export>")
         mode.add_argument("--controller-threshold", type=float, default=0.5, help="P(STOP) that cuts a playing reply")
         mode.add_argument("--controller-threads", type=int, default=2, help="CPU threads for the controller (2 for student)")
-        mode.add_argument("--turn-end", choices=("sava", "energy360", "energy700"), default=None,
-                          help="turn-end detector (default: sava in session [Plan item 6], energy360 in legacy)")
+        mode.add_argument("--turn-end", choices=("smart-turn-sava", "smart-turn-v3", "sava", "energy360", "energy700"), default=None,
+                          help="turn-end detector (default: smart-turn-sava in session [LOG 57], energy360 in legacy)")
         mode.add_argument("--cut-policy", choices=("span-safe-repair", "cut-repair", "immediate"), default="span-safe-repair",
                           help="session barge-in cut policy (default: span-safe-repair [Plan item 5])")
         mode.add_argument("--tts", choices=("sapi", "phonon"), default="sapi",
@@ -186,7 +186,7 @@ def main():
     if args.phrasing is None:
         args.phrasing = "label-first" if args.engine == "session" else "context-first"
     if args.turn_end is None:
-        args.turn_end = "sava" if args.engine == "session" else "energy360"
+        args.turn_end = "smart-turn-sava" if args.engine == "session" else "energy360"
     if args.mode == "replay" and args.engine == "session":
         parser.error("use session_replay.py (or expS-callbench) to replay the integrated session engine")
 
