@@ -1,0 +1,10 @@
+{
+  "benchmark": "CallBench v1",
+  "frozen_utc": "2026-12-16T02:19:31+00:00",
+  "seed": 20261216,
+  "v1_spec_sha256": "0f5be59faa8caaccdf257aadd46cc7110e4ad6a3c92f1da9ee7cee4b16bc6b95",
+  "manifest_sha256": "dd93bf35978068165eba80948b0a67654ff1cf250bee40014b0f8ff2a7adddf9",
+  "wav_set_sha256": "93b098d6542087f5299ed06ceda8714807a382739660ae7186ef830ac7eb9a40",
+  "calls_total": 24,
+  "reads_total": 40
+}
