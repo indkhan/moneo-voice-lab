@@ -119,9 +119,31 @@ All new runs in `bench_all_asr_matrix.py` ran strictly on **CPU (4 threads, zero
 
 ---
 
+### 5. Vulkan GPU Winners Shootout (`bench_vulkan_winners.py`, RTX 3050 6GB)
+
+Benchmarked the top multi-family winners head-to-head on an idle RTX 3050 6GB (`GGML_VK_VISIBLE_DEVICES=1`, `GpuBudgetMonitor` per model, all 16 absent distractors active):
+
+| Arm (Vulkan GPU) | Dev Exact (raw -> +res) | Dev Unr | Dev p50 / p95 (ms) | Dev RTF | Call2 Exact (raw -> +res) | Call2 Merch | Call2 p50 / p95 (ms) | Call2 RTF | VRAM Delta / Spill (MiB) | Plan 7 Dev (`add_p95` / gate) | Plan 7 Call2 (`add_p95` / gate) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`parakeet_v3_vulkan`** (prev ref) | **26 -> 27/27** | +14 | 172.6 / 474.7 | 0.0216 | **19 -> 25/26** | 16/17 | 123.4 / 240.9 | 0.0290 | +837.5 / **0.0** | `202.4 ms` / **PASS** (net +1, 0 ndl) | `2.2 ms` / **PASS** (net +2, 1 ndl) |
+| **`parakeet_ultra_vulkan`** | **25 -> 27/27** | +16 | 178.9 / 497.6 | 0.0221 | **18 -> 25/26** | 16/17 | 104.2 / 281.3 | 0.0290 | +825.9 / **0.0** | `195.6 ms` / **PASS** (net +1, 0 ndl) | `5.7 ms` / **PASS** (net +2, 1 ndl) |
+| **`parakeet_unified_en_vulkan`** | **25 -> 27/27** | **+18** | **159.9 / 381.0** | **0.0196** | 19 -> 24/26 | 15/17 | **95.7 / 186.5** | **0.0226** | **+805.9** / +8.0 | **`139.6 ms` / PASS** (net +1, 0 ndl) | **`0.0 ms` / PASS** (net +1, 2 ndl) |
+| `rumble_2_flash_0.5b_hinted_vulkan` | **27 -> 27/27** | +9 | 275.4 / 814.6 | 0.0339 | **23 -> 26/26 (100%)** | **17/17** | 152.3 / 434.2 | 0.0403 | +983.4 / +5.4 | `545.2 ms` / FAIL (net +1, 0 ndl) | `165.9 ms` / **PASS** (**net +3, 0 ndl**) |
+| `rumble_2_flash_0.5b_raw_vulkan` | **27 -> 27/27** | +11 | 266.7 / 866.4 | 0.0385 | **20 -> 25/26** | **17/17** | 149.6 / 352.0 | 0.0390 | +983.4 / +5.4 | `578.4 ms` / FAIL (net +1, 0 ndl) | `72.6 ms` / **PASS** (net +2, 1 ndl) |
+| `canary_1b_v2_vulkan` | 27 -> 27/27 | +15 | 257.9 / 852.6 | 0.0349 | 19 -> 24/26 | 16/17 | 224.3 / 449.4 | 0.0519 | +1,561.4 / +44.0 | `475.5 ms` / FAIL (net +1, 0 ndl) | `185.8 ms` / **PASS** (net +1, 2 ndl) |
+
+All 6 Vulkan arms achieved **0 invented distractors** and **passed the GPU VRAM budget (`passed = True`)**.
+
+**Pareto Verdict**:
+- **Passes all Plan item 7 gates on BOTH `dev` (multi-turn) and `call2` (single-turn)**: **`parakeet_v3_vulkan`**, **`parakeet_ultra_vulkan`**, and **`parakeet_unified_en_vulkan`** (all + `ledger_resolver`). `parakeet_v3_vulkan` & `parakeet_ultra_vulkan` tie at **27/27 dev + 25/26 call2** (`+826–838 MiB` VRAM, **0.0 MiB spill**); `parakeet_unified_en_vulkan` is the latency champion (**`139.6 ms` dev `add_p95`, `186.5 ms` call2 full decode p95, RTF `0.0196`**).
+- **Highest accuracy ceiling (single-turn PASS)**: **`rumble_2_flash_0.5b_hinted_vulkan` + `ledger_resolver`** hits **100% on both datasets (27/27 dev, 26/26 call2, 17/17 merchants, 0 needless confirms, 0 invented)** and **passes** Plan 7 on single-turn `call2` (`add_p95 = 165.9 ms`), only exceeding `250 ms` on 15–24 s multi-turn dev clips (`545.2 ms`) due to autoregressive decoding length.
+- `canary_1b_v2_vulkan` is strictly dominated (`+1,561 MiB` VRAM, slowest call2, lower accuracy than `rumble` and `parakeet_v3`/`ultra`).
+
+---
+
 ## Reproduction
 
-Hardware: Windows 11 laptop, 12-thread CPU (4 threads per run), NVIDIA GeForce RTX 3050 6GB Laptop GPU (Vulkan device 1 via `GGML_VK_VISIBLE_DEVICES=1` for Section 3 only; Section 4 strictly CPU-only).
+Hardware: Windows 11 laptop, 12-thread CPU (4 threads per run), NVIDIA GeForce RTX 3050 6GB Laptop GPU (Vulkan device 1 via `GGML_VK_VISIBLE_DEVICES=1` for Sections 3 & 5; Section 4 strictly CPU-only).
 
 ```powershell
 # 1. Run unit tests (23 suites)
@@ -135,9 +157,13 @@ Hardware: Windows 11 laptop, 12-thread CPU (4 threads per run), NVIDIA GeForce R
 
 # 4. Run full CPU-only (4t) multi-family ASR matrix (uses .venv-asr for transcribe_cpp + sherpa_onnx)
 & "audio\moneo-voice-tests\.venv-asr\Scripts\python.exe" "research\voice-duplex\experiments\expT-ledger-biasing\bench_all_asr_matrix.py" --skip whisper_v3_turbo_raw_cpu4 whisper_v3_turbo_hinted_cpu4
+
+# 5. Run Vulkan GPU winners shootout (RTX 3050 6GB)
+& "research\voice-duplex\experiments\expJ-live-call\.venv\Scripts\python.exe" "research\voice-duplex\experiments\expT-ledger-biasing\bench_vulkan_winners.py"
 ```
 
 Private artifacts (gitignored under `audio/experiments/expT/`):
 - `audio/experiments/expT/asr_challengers_raw.json`
 - `audio/experiments/expT/eval_ledger_recovery_private.json`
 - `audio/experiments/expT/all_asr_matrix_raw.json`
+- `audio/experiments/expT/vulkan_winners_raw.json`

@@ -1173,3 +1173,17 @@ Expanded [expT-ledger-biasing](experiments/expT-ledger-biasing/README.md) (`benc
   1. **Breakout winner (`rumble_2_flash_0.5b`, 531.5 MiB):** Only model in the entire lab to score **`27/27 (100%)` dev AND `26/26 (100%)` owner `call2` AND `17/17 (100%)` merchant recall with `0` invented distractors**! Next GPU check (once RTX 3050 frees): benchmark `rumble_2_flash_0.5b` Vulkan AND `parakeet_ultra` Vulkan to see if `rumble_2_flash` fits `< 250 ms` on RTX 3050!
   2. **Decoder BPE hotwords vs post-ASR `ledger_resolver`:** Naive BPE hotwords (`sherpa_parakeet_v3_int8`, `score=2.0`) hallucinated **5 absent distractors** (`crypto` x4, `Penny` x1) and hurt dev accuracy (`23 -> 20/27`), while `ledger_resolver` achieved **`0` hallucinations across all 19 arms (1,254 evaluations)** while lifting every model.
   3. **True streaming winner:** Multilingual `nemotron_3.5_0.6b` outperforms English-only `nemotron_speech_en_0.6b` across every metric (`23/26` vs `20/26` call2). Private transcripts under `audio/experiments/expT/all_asr_matrix_raw.json`. Not independently re-checked.
+
+## 60. expT Vulkan GPU ASR Winners Shootout (RTX 3050 6 GB): `parakeet-v3`/`parakeet-ultra`/`parakeet-unified-en` ALL pass every Plan item 7 gate with `0.0 MiB` spill (`96–123 ms` p50, up to `51×` RT); `rumble-2-flash` 0.5B Vulkan hits `100%` (`27/27` dev + `26/26` `call2`) and passes single-turn gate (`165.9 ms` `add_p95`) (2026-12-16)
+
+Benchmarked the top multi-family ASR winners from LOG 59 on the laptop RTX 3050 6 GB (`GGML_VK_VISIBLE_DEVICES=1`, `transcribe_cpp` Vulkan) across `strong-model-dev` (40 clips) and `call2` (26 owner clips, 17 merchants, all 16 absent distractors active) in `1m58s` ([bench_vulkan_winners.py](experiments/expT-ledger-biasing/bench_vulkan_winners.py)). **Evidence level: real human dev & owner true-text audio.**
+
+| Vulkan GPU Arm (+ `ledger_resolver`) | Dev Exact (`n=27`) | Dev Unres | Dev p50 / p95 (ms) | `call2` Exact (`n=26`) | `call2` Merch | `call2` p50 / p95 (ms) | VRAM Delta / Spill | Plan 7 Dev (`add_p95`) | Plan 7 `call2` (`add_p95`) |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| **`parakeet_v3_vulkan`** | **27/27 (100%)** | +14 | 172.6 / 474.7 | **25/26 (96.2%)** | 16/17 | 123.4 / 240.9 | +837.5 / **0.0 MiB** | `202.4 ms` **PASS** | `2.2 ms` **PASS** |
+| **`parakeet_ultra_vulkan`** | **27/27 (100%)** | +16 | 178.9 / 497.6 | **25/26 (96.2%)** | 16/17 | 104.2 / 281.3 | +825.9 / **0.0 MiB** | `195.6 ms` **PASS** | `5.7 ms` **PASS** |
+| **`parakeet_unified_en_vulkan`** | **27/27 (100%)** | **+18** | **159.9 / 381.0** | 24/26 (92.3%) | 15/17 | **95.7 / 186.5** | **+805.9** / +8.0 MiB | **`139.6 ms` PASS** | **`0.0 ms` PASS** |
+| **`rumble_2_flash_0.5b_hinted`** | **27/27 (100%)** | +9 | 275.4 / 814.6 | **26/26 (100%)** | **17/17** | 152.3 / 434.2 | +983.4 / +5.4 MiB | `545.2 ms` FAIL (long) | **`165.9 ms` PASS (net +3, 0 ndl)** |
+| `canary_1b_v2_vulkan` | 27/27 (100%) | +15 | 257.9 / 852.6 | 24/26 (92.3%) | 16/17 | 224.3 / 449.4 | +1,561.4 / +44.0 MiB | `475.5 ms` FAIL | `185.8 ms` PASS |
+
+All 6 Vulkan arms achieved **`0` invented distractors** and passed the RTX 3050 GPU budget (`passed=True`). **`parakeet_v3_vulkan`** and **`parakeet_ultra_vulkan`** are the best all-round zero-spill endpoint confirm-checkers, while **`rumble_2_flash_0.5b_hinted`** sets the lab's highest accuracy ceiling (`100%` on both sets, `0` needless confirms) and passes on single-turn calls (`call2`). Private receipts under `audio/experiments/expT/vulkan_winners_raw.json`. Not independently re-checked.

@@ -69,7 +69,7 @@ SELF_REPAIR_SPLIT = re.compile(
     r"\b(?:actually|sorry|i meant|i mean|no wait|wait no|rather|instead|make that|make it)\b"
 )
 CANCEL_RE = re.compile(
-    r"\b(never ?mind|forget (?:it|that|about)|cancel|drop (?:it|that)|abort|stop (?:that|checking))\b"
+    r"\b(never ?mind|forget (?:it|that|about)|cancel|drop (?:it|that|the)|abort|stop (?:that|checking))\b"
 )
 RESUME_RE = re.compile(r"\b(resume|bring back|reopen|put back|keep checking)\b")
 BRANCH_RE = re.compile(r"\b(also check|and also|what about|how about)\b")
@@ -1051,12 +1051,21 @@ def verify_proposal(proposal: dict, text: str, context: dict, *, _allow_mixed: b
         raw_actions = proposal.get("actions")
         if not isinstance(raw_actions, list) or len(raw_actions) != 2:
             return {"kind": "abstain", "reason": "verifier_bad_compound"}, False, "bad_compound"
-        clauses = [c.strip(" ,.") for c in re.split(r"\band\b", norm) if c.strip(" ,.")]
-        write_clauses = [c for c in clauses if TRANSFER_RE.search(c) or LOG_RE.search(c)]
+        clauses = [
+            c.strip(" ,.")
+            for c in re.split(r"\band\s+(?=(?:check|read|show|tell|what|how|also|transfer|move|send|wire|add|log)\b)", norm)
+            if c.strip(" ,.")
+        ]
+        if len(clauses) < 2:
+            clauses = [c.strip(" ,.") for c in re.split(r"\band\b", norm) if c.strip(" ,.")]
+        write_clauses = [
+            c for c in clauses
+            if TRANSFER_RE.search(c) or LOG_RE.search(c) or (amounts(c) and re.search(r"\bfrom (?:my |the )?[a-z]+ to (?:my |the )?[a-z]+\b", c))
+        ]
         read_clauses = [
             c for c in clauses
-            if not (TRANSFER_RE.search(c) or LOG_RE.search(c))
-            and (BALANCE_RE.search(c) or SPEND_RE.search(c) or re.search(r"\b(how much|show|tell me)\b", c))
+            if c not in write_clauses
+            and (BALANCE_RE.search(c) or SPEND_RE.search(c) or re.search(r"\b(how much|show|tell me|read|check)\b", c))
         ]
         if len(write_clauses) != 1 or len(read_clauses) != 1:
             return {"kind": "abstain", "reason": "verifier_ungrounded_compound"}, False, "ungrounded_compound"
