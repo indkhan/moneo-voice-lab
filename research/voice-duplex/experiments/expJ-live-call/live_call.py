@@ -165,8 +165,8 @@ def main():
                           help="turn-end detector (default: smart-turn-sava in session [LOG 57], energy360 in legacy)")
         mode.add_argument("--cut-policy", choices=("span-safe-repair", "cut-repair", "immediate"), default="span-safe-repair",
                           help="session barge-in cut policy (default: span-safe-repair [Plan item 5])")
-        mode.add_argument("--tts", choices=("sapi", "phonon"), default="sapi",
-                          help="local TTS voice (default: sapi [Plan item 5; Phonon failed digit safety])")
+        mode.add_argument("--tts", choices=("sapi", "phonon", "pocket", "kokoro"), default="sapi",
+                          help="local TTS voice (default: sapi; pocket=Kyutai Pocket TTS streaming neural [LOG 61])")
         mode.add_argument("--no-gpu-budget", action="store_true", help="disable failing on GPU budget breach/spill")
     args = parser.parse_args()
     if args.mode == "devices":

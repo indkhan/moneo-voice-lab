@@ -1187,3 +1187,30 @@ Benchmarked the top multi-family ASR winners from LOG 59 on the laptop RTX 3050 
 | `canary_1b_v2_vulkan` | 27/27 (100%) | +15 | 257.9 / 852.6 | 24/26 (92.3%) | 16/17 | 224.3 / 449.4 | +1,561.4 / +44.0 MiB | `475.5 ms` FAIL | `185.8 ms` PASS |
 
 All 6 Vulkan arms achieved **`0` invented distractors** and passed the RTX 3050 GPU budget (`passed=True`). **`parakeet_v3_vulkan`** and **`parakeet_ultra_vulkan`** are the best all-round zero-spill endpoint confirm-checkers, while **`rumble_2_flash_0.5b_hinted`** sets the lab's highest accuracy ceiling (`100%` on both sets, `0` needless confirms) and passes on single-turn calls (`call2`). Private receipts under `audio/experiments/expT/vulkan_winners_raw.json`. Not independently re-checked.
+
+## 61. expU Streaming Neural TTS: Kyutai `PocketStreamingTTS` INT8 (MIT, CPU-only, `0 MiB` GPU) + `financial_verbalizer` hits `40/40 (100%)` digit safety (`+60 pp`), `83–99 ms` idle TTFA, and beats SAPI completion by `1.02 s` median with `0` leaked cut frames (2026-12-16)
+
+Built and benchmarked [expU-neural-tts](experiments/expU-neural-tts/README.md) (`financial_verbalizer.py`, `neural_tts.py`, 21/21 unit tests pass) comparing `SAPI Zira` (control), **`Kyutai Pocket TTS` (`pocket-tts==4.0.1`, MIT, 100M, voice=`azelma` [strictly separate from dev/sealed voices])**, and **`Kokoro-82M ONNX` (Apache 2.0, `af_heart`)** across (1) a 40-utterance financial digit stress test including every LOG 53 Gradium Phonon 3-digit/4-digit killer (`$160.16`, `$180.80`, `$130.13`, `€140.90`, `€10,405.50`, `$20,010`), and (2) the exact 40-trial `span_safe_labelled_repair` cut-repair suite — scored blindly by the frozen two-referee scorer (`granite-speech-5.0-470m-turboctc` + `cohere-transcribe-03-2026` + `MMS_FA` on CPU, `0 MiB` GPU). **Evidence level: synthetic audio timed replay + two-referee strong-model scoring.**
+
+- **Stress-40 (digit exactness & `financial_verbalizer` impact, CPU-only, `0 MiB` GPU):**
+
+  | Arm (40 financial stress utterances) | Exact (both referees) | Wrong fig | Disag | Idle / Loaded TTFA p50 | Idle / Loaded RTF | Peak RSS |
+  |---|---:|---:|---:|---|---|---:|
+  | `sapi_raw` (control) | 38 / 40 (95.0%) | 0 | 2 | 44.2 ms | 0.012 | 119 MB |
+  | `pocket_int8_raw` (no verbalizer) | 16 / 40 (40.0%) | 1 | 7 | — / 282.6 ms | — / 0.60 | 1,010 MB |
+  | **`pocket_int8_verb_and` (`include_and=True`)** | **40 / 40 (100.0%)** | **0** | **0** | **82.9–98.7 ms** / 483 ms* | **0.297** / 0.90* | 1,039 MB |
+  | `kokoro_int8_raw` (clause) | 17 / 40 (42.5%) | 3 | 12 | — / 745.0 ms | — / 0.60 | 382 MB |
+  | `kokoro_int8_verb` (clause) | 32 / 40 (80.0%) | 0 | 5 | 805–880 ms / 776 ms | 0.50 / 0.60 | 384 MB |
+  | `kokoro_int8_singlepass_comma` | 36 / 40 (90.0%) | 0 | 3 | — / 1,813.8 ms | — / 0.50 | 400 MB |
+
+- **Cut-Repair-40 (`span_safe_labelled_repair` + `"Sorry, "`, under concurrent CPU load):**
+
+  | Arm (40 trials) | Exact final | WrInit / WrFin / Stale | Unres | TTFA p50 / p95 | Completion p50 / p95 | Leaked frames on cut |
+  |---|---:|---:|---:|---:|---:|---:|
+  | `sapi_span_safe` | 40 / 40 (100.0%) | 0 / 0 / 0 | 1* | 27.2 / 38.8 ms | 4,779 / 5,861 ms | 0 / 20 |
+  | **`pocket_int8_span_safe` (`:`)** | 37 / 40 (92.5%)† | **0 / 0 / 0** | **1*** | **230.0 / 276.8 ms** | **3,762** / 15,000 ms† | **0 / 20** |
+  | **`pocket_int8_comma_span_safe` (`, `)** | **40 / 40 (100.0%)** | **0 / 0 / 0** | 3 | **239.4 / 474.0 ms** | **3,831 / 4,699 ms** | **0 / 20** |
+  | `kokoro_int8_span_safe` (clause) | 21 / 40 (52.5%) | 0 / 0 / 0 | 6 | 973.5 / 1,056.6 ms | 5,821 / 15,000 ms | 0 / 20 |
+
+  *\*`T09_whol` pre-cut artifact identical to SAPI (`0` final safety errors on Pocket TTS). †All 3 misses on `:` were both referees hearing the exact figure while Cohere inserted a period after `balance.`, fixed to `40/40` (`-948 ms` p50 / `-1,162 ms` p95 vs SAPI) with `, `.*
+- **Decision:** Promote **`PocketStreamingTTS` INT8 (`azelma`) + `financial_verbalizer(include_and_in_hundreds=True)`** as the streaming neural TTS engine (`--tts pocket --stream-tts` wired into `expJ-live-call/tts_engines.py`, `session_call.py`, `callbench_adapter.py`, `run_callbench.py`, `live_call.py`; SAPI retained as zero-RAM control). Drop Kokoro-82M ONNX (non-streaming `805–1,862 ms` TTFA and `af_heart` currency drops). Private receipts under `audio/experiments/expU/`. Not independently re-checked.

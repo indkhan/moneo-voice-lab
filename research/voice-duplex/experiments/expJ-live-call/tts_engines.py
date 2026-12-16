@@ -118,4 +118,11 @@ def make_tts(name: str = "sapi"):
         return SapiTTS()
     if name == "phonon":
         return PhononStreamingTTS()
+    if name in ("pocket", "pocket_int8", "pocket_fp32", "kokoro", "kokoro_int8", "kokoro_fp32"):
+        expu_dir = Path(__file__).resolve().parents[1] / "expU-neural-tts"
+        if str(expu_dir) not in sys.path:
+            sys.path.insert(0, str(expu_dir))
+        from neural_tts import make_neural_tts
+
+        return make_neural_tts(name)
     raise ValueError(f"Unknown TTS engine: {name}")

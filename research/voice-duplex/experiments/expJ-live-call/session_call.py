@@ -457,7 +457,11 @@ class SessionCall(Call):
                     def _pump(text=plan.text, state=st):
                         t_s = perf_counter()
                         try:
-                            for chunk in self.stream_synthesize(text):
+                            try:
+                                gen = self.stream_synthesize(text, stop_event=state["cancel"])
+                            except TypeError:
+                                gen = self.stream_synthesize(text)
+                            for chunk in gen:
                                 if state["cancel"].is_set():
                                     break
                                 if not chunk:

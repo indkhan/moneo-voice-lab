@@ -444,9 +444,9 @@ def run_suite(
     max_calls: int | None = None,
     skip_warmup: bool = False,
 ) -> dict[str, Any]:
-    if split == "sealed" and not allow_sealed_one_shot:
+    if split in ("sealed", "v1_sealed") and not allow_sealed_one_shot:
         raise SystemExit(
-            "Refusing to access sealed held-out split without --allow-sealed-one-shot (Plan item 7b only)."
+            "Refusing to access sealed held-out split without --allow-sealed-one-shot."
         )
 
     split_dir = AUDIO_EXPS / split

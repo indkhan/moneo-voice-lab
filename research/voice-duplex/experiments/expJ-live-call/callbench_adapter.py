@@ -19,11 +19,18 @@ from pathlib import Path
 import sys
 from typing import Any
 
-from audio import NemotronRecognizer, recognizer as whisper_recognizer, speak
+from audio import EndpointASRRecognizer, NemotronRecognizer, recognizer as whisper_recognizer, speak
 from call import END_FRAMES, SILENCE
 from gpu_budget import GpuBudgetMonitor
-from live_call import NEMOTRON_PATH, resolve_locked_student
+from live_call import NEMOTRON_PATH, REPO_ROOT, resolve_locked_student
 from session_call import SessionCall, make_interpreter
+
+CONFIRM_ASR_MODELS = {
+    "parakeet-v3": REPO_ROOT / "audio" / "moneo-voice-tests" / "models" / "parakeet-tdt-0.6b-v3" / "parakeet-tdt-0.6b-v3-Q8_0.gguf",
+    "parakeet-ultra": REPO_ROOT / "audio" / "moneo-voice-tests" / "models" / "parakeet-ultra" / "parakeet-ultra-Q8_0.gguf",
+    "parakeet-unified": REPO_ROOT / "audio" / "moneo-voice-tests" / "models" / "parakeet-unified-en-0.6b" / "parakeet-unified-en-0.6b-Q8_0.gguf",
+    "rumble-2-flash": REPO_ROOT / "audio" / "experiments" / "expM" / "rumble-6a3c0435743af7d01bc2111a1698f4c73b194ab5.gguf",
+}
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "expL-session-engine"))
 from live_session import LiveSession, SessionPolicy  # noqa: E402
@@ -89,11 +96,15 @@ class IntegratedCallArm:
         phrasing: str = "label-first",
         allow_writes: bool = True,
         threshold: float = 0.009,
-        turn_end: str | None = "sava",
+        turn_end: str | None = "smart-turn-sava",
         end_frames: int | None = None,
         turn_end_fn=None,
         cut_policy: str = "span-safe-repair",
         tts: str = "sapi",
+        stream_tts: bool = False,
+        confirm_asr: str = "none",
+        confirm_asr_backend: str = "gpu",
+        use_aec: bool = True,
         synthesize=None,
         recognize=None,
         stream_recognize=None,
@@ -125,6 +136,17 @@ class IntegratedCallArm:
         self.span_safe_cut = cut_policy in ("span-safe-repair", "span-safe")
         self.repair_prefix = cut_policy in ("span-safe-repair", "cut-repair")
         self.tts_name = tts
+        self.stream_tts = bool(stream_tts)
+        self.use_aec = bool(use_aec)
+        self.confirm_asr_name = confirm_asr
+        self._owns_confirm_rec = False
+        self._confirm_recognize = None
+        if confirm_asr and confirm_asr != "none":
+            cpath = CONFIRM_ASR_MODELS.get(confirm_asr)
+            if cpath is None or not cpath.is_file():
+                raise RuntimeError(f"Unknown or missing confirm ASR model {confirm_asr!r}: {cpath}")
+            self._confirm_recognize = EndpointASRRecognizer(cpath, backend=confirm_asr_backend)
+            self._owns_confirm_rec = True
         if synthesize is not None:
             self.synthesize = synthesize
         elif tts == "sapi":
@@ -132,6 +154,11 @@ class IntegratedCallArm:
         else:
             from tts_engines import make_tts
             self.synthesize = make_tts(tts)
+        self._stream_synthesize = (
+            self.synthesize.stream
+            if (self.stream_tts and hasattr(self.synthesize, "stream"))
+            else None
+        )
         self.enforce_gpu_budget = enforce_gpu_budget
 
         self.arm_id = arm_id or f"integrated_{interpreter}_{asr}_{controller}"
@@ -189,6 +216,9 @@ class IntegratedCallArm:
             "student_sha": self.student_sha[:12] if self.student_sha else None,
             "phrasing": phrasing,
             "tts": self.tts_name if synthesize is None else getattr(self.synthesize, "__name__", str(self.synthesize)),
+            "stream_tts": self.stream_tts,
+            "confirm_asr": self.confirm_asr_name,
+            "use_aec": self.use_aec,
             "cut_policy": self.cut_policy,
             "turn_end": self.turn_end_spec or ("custom" if self.turn_end_fn else f"energy_{self.end_frames * 20}ms"),
             "end_frames": self.end_frames,
@@ -252,6 +282,9 @@ class IntegratedCallArm:
             end_frames=self.end_frames,
             turn_end_fn=self.turn_end_fn,
             span_safe_cut=self.span_safe_cut,
+            use_aec=self.use_aec,
+            confirm_recognize=self._confirm_recognize,
+            stream_synthesize=self._stream_synthesize,
         )
 
     def step(self, mic_pcm: bytes, at: float) -> bytes:
@@ -325,3 +358,6 @@ class IntegratedCallArm:
         if self._owns_stream_rec and self._stream_recognize is not None:
             self._stream_recognize.close()
             self._stream_recognize = None
+        if self._owns_confirm_rec and self._confirm_recognize is not None:
+            self._confirm_recognize.close()
+            self._confirm_recognize = None
