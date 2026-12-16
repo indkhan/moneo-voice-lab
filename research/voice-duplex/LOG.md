@@ -1127,3 +1127,23 @@ Integrated `pipecat-ai/smart-turn-v3` (`smart-turn-v3.2-cpu.onnx`, `8.28 MB`, BS
   | **`smart_turn_v3_sava_hybrid` (promoted)** | **2 / 40** | **1 / 40** | **251.1 / 359.9 ms** | **PASS** | **4 / 6** | **0 / 4** | **1 / 24** |
 
 - **Wired as live default (`--turn-end smart-turn-sava`)** in `expJ-live-call/turn_end.py`, `callbench_adapter.py`, `run_callbench.py`, and `live_call.py` (104 ms faster at p95 than `sava_log52`, zero Nemotron partial-lag coupling, 9/9 `expV` unit tests pass). Private receipts: `audio/experiments/expV/results.json`. Not independently re-checked.
+
+## 58. expT Ledger-Grounded Phonetic Recovery + `Parakeet TDT 0.6B v3` Vulkan Confirm-Check: `+47 pp` owner merchant recall (`0` invented distractors, `0.10 ms` CPU), `27/27 (100%)` dev slots, and PASSES `<= 250 ms` GPU confirm-check gate (2026-12-16)
+
+Built and evaluated [expT-ledger-biasing](experiments/expT-ledger-biasing/README.md) (`ledger_resolver.py`, 23/23 unit tests pass, `0/112` hallucinations across 28 absent-entity distractor traps, `100%` recovery on unseen synthetic merchants) strictly on real human recordings (`strong-model-dev` 40 clips [27 accepted + 13 unresolved] and `call2` 26 owner known-text readings [17 known merchant/account mentions]; all 86 sealed `test` clips untouched), with all 16 absent distractors loaded in the ontology. **Evidence level: real human dev & owner true-text audio** (not CallBench v1 held-out).
+
+- **Algorithmic cross-lingual phonetic + morphological + word-boundary recovery (`ledger_resolver.py`, CPU, `0.10–0.30 ms` p50, `0 MiB` GPU):**
+  - Combines English+German G2P canonicalization, Double-Metaphone-style coarse articulatory skeleton, onset-indexed weighted phoneme edit distance, singular/plural stemming, ASR word-boundary splits (`from check into savings`), and strict context-slot + confidence + top-1/top-2 margin gating.
+  - **Wired into `expL-session-engine/interpreter.py`** so every live turn recovers garbled ledger merchants/categories/accounts against `context["ontology"]` in `< 0.3 ms` CPU with `0` invented entities.
+- **Paired real-human audio results (all 16 absent distractors active):**
+
+  | Arm | `strong-model-dev` Accepted Exact Slots (`n=27`) | Dev Unresolved Merchant Recoveries | `call2` Owner Exact Slots (`n=26`) | `call2` Merchant Recall (`n=17`) | Invented Distractors | Decode p50 / p95 (`call2`) | Peak VRAM Delta |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | `nemotron-3.5` CPU 4t raw | 25 / 27 (92.6%) | 0 | 16 / 26 (61.5%) | 7 / 17 (41.2%) | 0 | 1,434 / 2,670 ms (fin p95 453) | CPU |
+  | **`nemotron-3.5` CPU 4t + `ledger_resolver`** | **26 / 27 (96.3%)** | **+13** | **23 / 26 (88.5%)** | **15 / 17 (88.2%, +47 pp)** | **0** | +0.10 / 0.26 ms | **0 MiB** |
+  | `parakeet-tdt-0.6b-v3` Vulkan raw | 26 / 27 (96.3%) | 0 | 19 / 26 (73.1%) | 9 / 17 (52.9%) | 0 | 123.4 / 240.9 ms (RTF 0.029) | +837.5 MiB (`0` spill) |
+  | **`parakeet-tdt-0.6b-v3` Vulkan + `ledger_resolver`** | **27 / 27 (100.0%)** | **+14** | **25 / 26 (96.2%)** | **16 / 17 (94.1%, +41 pp)** | **0** | **123.5 / 241.5 ms** | **+837.5 MiB (`0` spill)** |
+  | `moonshine-streaming-medium` CPU 4t raw | 22 / 27 (81.5%) | 0 | 13 / 26 (50.0%) | 6 / 17 (35.3%) | 0 | 1,062 / 2,746 ms | CPU |
+
+- **Fast GPU confirm-check breakthrough (`Nemotron CPU 4t` + `Parakeet TDT 0.6B v3 Vulkan` + `ledger_resolver`):**
+  - Unlike Qwen3-ASR 1.7B (`1,131.5 ms` added p95, `+1,825 MiB` VRAM, FAIL in LOG 54), **`parakeet-tdt-0.6b-v3` Vulkan PASSES EVERY Plan item 7 gate**: catches **1/1** remaining dev error (`0` needless confirms, `added_p95 = 201.4 ms <= 250 ms`) and **3/3** remaining `call2` errors including Nemotron's Devanagari hallucinations (`net = +2` / `+7` over raw Nemotron, `added_p95 = 1.9 ms`), using `+837.5 MiB` VRAM with **`0.0 MiB` shared spill**. Private receipts under `audio/experiments/expT/`. Not independently re-checked.

@@ -258,6 +258,20 @@ class InterpreterTests(unittest.TestCase):
         self.assertEqual(act8["kind"], "abstain")
         self.assertNotIn("  ", act8.get("speech", ""))
 
+        # 7. Ledger-grounded phonetic merchant recovery (expT) + zero absent-entity hallucination
+        merch_ont = {
+            "categories": ("rewe", "rossmann", "edeka", "groceries"),
+            "merchants": ("Rewe", "Rossmann", "Edeka"),
+            "accounts": ("checking", "savings"),
+            "periods": ("October", "November"),
+            "currencies": ("EUR",),
+            "default_currency": "EUR",
+        }
+        act_rewe = rules.interpret("How much did I spend at railway in October?", ctx_with(ont_override=merch_ont))
+        self.assertEqual(act_rewe, {"kind": "read_spending", "category": "rewe", "period": "October"})
+        act_absent = rules.interpret("How much did I spend at Ikea in October?", ctx_with(ont_override=merch_ont))
+        self.assertEqual(act_absent["kind"], "abstain")
+
 
 if __name__ == "__main__":
     unittest.main()

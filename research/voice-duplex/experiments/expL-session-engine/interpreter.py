@@ -123,6 +123,41 @@ def _morph_variants(word: str) -> list[str]:
     return out
 
 
+from pathlib import Path
+import sys
+
+_EXPT_DIR = Path(__file__).resolve().parents[1] / "expT-ledger-biasing"
+if _EXPT_DIR.is_dir() and str(_EXPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_EXPT_DIR))
+try:
+    from ledger_resolver import LedgerOntology, LedgerResolver  # type: ignore
+except ImportError:
+    LedgerOntology = None
+    LedgerResolver = None
+
+_RESOLVER_CACHE: dict[tuple, object] = {}
+
+
+def _resolve_with_ledger(text: str, ontology: dict) -> str:
+    """Apply algorithmic cross-lingual phonetic/morphological ledger recovery (<0.3 ms CPU)."""
+    if LedgerResolver is None or not text:
+        return text
+    cats = tuple(ontology.get("categories", ()))
+    accs = tuple(ontology.get("accounts", ()))
+    pers = tuple(ontology.get("periods", ()))
+    merchs = tuple(ontology.get("merchants", ()))
+    key = (merchs, cats, accs, pers)
+    resolver = _RESOLVER_CACHE.get(key)
+    if resolver is None:
+        # Include any non-generic ledger categories (e.g. merchant names like "rewe", "rossmann")
+        # in merchants as well so phonetic merchant recovery covers both schemas seamlessly.
+        resolver = LedgerResolver(
+            LedgerOntology(merchants=merchs + cats, categories=cats, accounts=accs, periods=pers)
+        )
+        _RESOLVER_CACHE[key] = resolver
+    return resolver.resolve(text).resolved_text
+
+
 def normalize(text: str) -> str:
     """Lowercase and normalize punctuation while keeping currency symbols and decimals intact."""
     text = text.lower().replace("’", "'").replace("—", " ").replace("–", " ").replace("-", " ")
@@ -451,6 +486,7 @@ class RulesInterpreter:
 
     def _interpret(self, text: str, context: dict) -> dict:
         ont = context["ontology"]
+        text = _resolve_with_ledger(text, ont)
         norm = normalize(text)
         if not norm:
             return {"kind": "backchannel"}
